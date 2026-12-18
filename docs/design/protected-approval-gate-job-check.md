@@ -418,13 +418,12 @@ races that are worse than one-off stale-YAML reruns).
 `protected-approval-gate-backfill.yml` (`workflow_dispatch`-only one-shot)
 both invoke a shared reusable sweep workflow that:
 
-1. Enumerates all open PRs via `GET /repos/{owner}/{repo}/pulls?state=open&per_page=100` (paginated).
+1. Lists up to 1,000 open PRs using `gh pr list`.
 2. For each PR, finds the latest `pull_request_target` publisher run
-   (same lookup as the dispatcher in Decision 5).
+   (the shell sweep uses its own selection, distinct from the dispatcher helper).
 3. Calls `POST /actions/runs/{run_id}/rerun` on each one.
-4. Logs and skips PRs with no prior run (operator intervention required —
-   push a no-op commit). The sweep's step summary lists skipped PRs with
-   the exact `gh` command to generate a run.
+4. Warns and skips PRs with no prior run, with a command to push a no-op
+   commit and generate a run.
 
 **Staleness inherited from Decision 5.** The sweep's reruns re-execute the
 targeted run with the SAME workflow YAML and `helpers-ref` the original
@@ -439,24 +438,26 @@ has since been fixed on the default branch — the rerun will re-execute
 the old buggy version. For those cases the operator-intervention path
 (push a no-op commit to the PR branch to fire
 `pull_request_target: synchronize`, which creates a fresh run under the
-current base-branch YAML and `helpers-ref`) is the only mechanism; the
-sweep's step summary surfaces this guidance alongside the no-prior-run
-skip notice so operators have one place to look.
+current base-branch YAML and `helpers-ref`), or edit the PR body to fire
+`pull_request_target: edited`.
 
-Preserves the existing interval guard (default 10 min via
-`ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES`) on the scheduled
-caller. The backfill caller has no interval guard (it is a manual OFF→ON
-step). The sweep continues to execute at `cron: */5 * * * *` as the
-baseline schedule granularity (unchanged).
+Scheduled callers select a UTC cadence of 5, 10, 15, 20, 30, or 60
+minutes via `ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES` (empty means
+10). The caller must supply matching cron events. Scheduled jobs skip without
+a runner if the gate is disabled or the event does not match; manual reconcile
+and backfill bypass these checks. Callers may omit the schedule and retain
+manual dispatch. GitHub can delay or drop scheduled events. Version `v0.5.0`
+instead used a minimum elapsed time since the last successful sweep.
 
-Permissions tighten: the reusable no longer needs `checks: write`
-(no `checks.create` call). It needs `actions: write` (for the rerun API),
-`pull-requests: read` (for the open-PR listing), `contents: read` (for the
-helper checkout), and `actions: read` for the interval guard's own
-prior-run lookup.
+The reusable needs `actions: write` for reruns, `pull-requests: read` for
+listing, and `contents: read`. Each sweep spends a rerun per publisher run;
+GitHub's 50-rerun limit is shared with other rerun paths. A capped or missing
+run needs a fresh `pull_request_target` event, such as a push or body edit.
+See the [adopter guidance](../adopting.md#choosing-whether-to-schedule-reconcile)
+for costs and recovery.
 
-**No per-SHA deduplication.** The current sweep deduplicates on
-`headRefOid` because the Checks API publication unit is per-SHA. Under
+**No per-SHA deduplication.** The former Checks API sweep deduplicated on
+`headRefOid` because its publication unit was per-SHA. Under
 the rerun model each publication unit is per-run (per-PR), and reruns on
 PRs that share a SHA do not conflict (they produce separate check-runs
 on the same SHA, each from a different workflow run). The strictest-wins
@@ -517,12 +518,13 @@ on the departing SHA under the sibling's publisher workflow suite.
 The current design's "departed-SHA cleanup must survive pending-run
 replacement" protection carries over: if the triggering PR's run is
 discarded by concurrency replacement before the sibling-rerun step
-executes, the scheduled reconcile sweep (Decision 6) re-triggers the
-sibling's publisher within one sweep interval when its independent selection
-chooses an appropriate payload. Decision 6 does not need
+executes, an optional scheduled reconcile sweep (Decision 6) can re-trigger the
+sibling's publisher when its independent selection chooses an appropriate
+payload. Scheduling is subject to delays, dropped events and rerun limits;
+manual-only callers require an operator to dispatch recovery. Decision 6 does not need
 to know about departed-SHAs; it reruns the latest publisher run for
-every open PR, which produces an updated check-run on each PR's own
-head SHA (= the departing SHA for the stranded sibling).
+each listed open PR; an appropriate current-head run produces an updated
+check on that head SHA (= the departing SHA for the stranded sibling).
 
 The per-PR concurrency group from Decision 8 of the current design is
 preserved. The per-SHA secondary concurrency group is **removed**: the
@@ -541,7 +543,7 @@ sharing its SHA.
 | Keep the Checks API cross-PR write; only change the primary publication path | Fails at exactly the symptom the issue reports: the departing PR's run (on `closed` from an already-completed suite) would still try to publish on the sibling's head SHA via Checks API, and the sibling's merge box stays "Expected". The whole point is to never publish the enforcing context via Checks API. |
 | Have the departing PR's publisher send a `repository_dispatch` with the sibling PR number and SHA, triggering a separate workflow that publishes on the sibling's head | `repository_dispatch` runs on default branch SHA; the triggered workflow's auto-emitted job check lands on the default branch commit, not the sibling's head. Same root cause. |
 | Dispatch the sibling's publisher via `workflow_dispatch` (not rerun) | `workflow_dispatch` runs on default branch SHA, same problem. Even if the dispatched workflow calls `checks.create` on the sibling's head, we're back to Decision 1. |
-| Rely only on the scheduled reconcile sweep for sibling reconciliation (no per-event rerun) | Delays unblock by up to one sweep interval (10 min by default). The current design treats inline per-event cleanup as the fast path and the sweep as the safety net; preserving the fast-path semantics keeps the time-to-unblock on close/synchronize at a few seconds in the normal case. |
+| Rely only on the scheduled reconcile sweep for sibling reconciliation (no per-event rerun) | Delays unblock until a successful scheduled or manually dispatched sweep. The current design treats inline per-event cleanup as the fast path and reconcile as a recovery path; preserving the fast-path semantics keeps the time-to-unblock on close/synchronize at a few seconds in the normal case. |
 
 ### Decision 8 — Fix `evaluateSha` null-return by including the triggering PR as a fallback candidate
 

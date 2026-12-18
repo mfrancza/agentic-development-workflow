@@ -2013,8 +2013,8 @@ jobs:
       repo: ${{ github.repository }}
 ```
 
-`.github/workflows/protected-approval-gate-reconcile.yml` (scheduled safety
-net and manual recovery):
+`.github/workflows/protected-approval-gate-reconcile.yml` (optional schedule
+and manual recovery):
 
 ```yaml
 name: protected-approval-gate-reconcile
@@ -2048,9 +2048,43 @@ jobs:
 
 The reusable selects the matching UTC cron for `ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES`: `5`, `10`, `15`, `20`, `30`, or `60` minutes; an empty input defaults to `10`. Scheduled events skip without allocating a runner when the gate is disabled or unset, the cron does not match, or a directly configured interval is unsupported or noncanonical. Skipped workflow-run records may still appear. Manual reconcile dispatch and backfill bypass the gate and interval checks, including for invalid values. For manual-only operation, remove the `schedule` block and keep `workflow_dispatch`.
 
-This setting selects a UTC wall-clock cadence, not a minimum elapsed time since the last successful sweep. GitHub may delay or drop scheduled events, and delayed ticks may run close together. Concurrency is partitioned by cron with a separate manual group, so manual and differently scheduled sweeps can overlap. A long sweep can also cause pending runs in the same group to be replaced; retry manually or wait for the next scheduled sweep if needed.
+The example above describes the reusable on main and the next release after `v0.5.0`. In `v0.5.0`, the interval instead specifies the minimum elapsed time since the last successful sweep. This setting now selects a UTC wall-clock cadence, not a minimum elapsed time since the last successful sweep. GitHub may delay or drop scheduled events, and delayed ticks may run close together. Concurrency is partitioned by cron with a separate manual group, so manual and differently scheduled sweeps can overlap. A long sweep can also cause pending runs in the same group to be replaced; retry manually or wait for the next scheduled sweep if needed.
 
 **Upgrade migration.** When updating the reusable pin, replace the old five-minute-only schedule and concurrency blocks with the blocks above in the same change. Updating the pin alone leaves the default ten-minute cadence without a matching event. Previously supported integer values outside `5`, `10`, `15`, `20`, `30`, and `60` must be changed to a supported cadence before upgrading; Terraform rejects them, while direct Actions-variable edits skip scheduled sweeps without a diagnostic runner. If a sweep does not run, inspect the variable and caller schedule.
+
+### Choosing whether to schedule reconcile
+
+A scheduled sweep can recover a
+lost review-notify-to-dispatcher handoff, a failed sibling rerun, departed-SHA
+cleanup lost to pending-run replacement, and stale results after policy
+variables change. It also refreshes checks after re-enabling the gate. Manual
+backfill or reconcile covers the same cases when an operator dispatches it;
+the normal event-driven publisher and dispatcher remain active in manual-only
+operation. To run manual-only, remove the `schedule` block above and retain
+`workflow_dispatch`. Monitor checks and dispatch recovery when needed.
+
+Each sweep fans out to open PRs and reruns each available publisher run,
+consuming runner time both for the sweep and for publisher jobs. This repository
+measured about 274 runner-minutes per day with its former schedule; actual cost
+depends on PR count and job duration. GitHub limits a workflow run to
+[50 reruns](https://github.blog/changelog/2026-04-10-actions-workflows-are-limited-to-50-reruns/).
+Dispatcher and departed-SHA reruns share the same per-run budget. With no other
+reruns or new publisher events, roughly 50 scheduled reruns take:
+
+| Cadence | Approximate time |
+|---------|------------------|
+| 5 minutes | 4 hours 10 minutes |
+| 10 minutes | 8 hours 20 minutes |
+| 15 minutes | 12 hours 30 minutes |
+| 20 minutes | 16 hours 40 minutes |
+| 30 minutes | 25 hours |
+| 60 minutes | 50 hours |
+
+These are estimates; other reruns consume the budget sooner, while delayed or
+dropped schedules and new publisher events change the timing. At the cap,
+reruns can end in `startup_failure` with no jobs. See
+[stale or missing gate checks](#stale-or-missing-protected-approval-gate-check)
+for recovery.
 
 **Which approvals count.** By default (`PROTECTED_APPROVAL_REVIEWERS` empty
 or unset), the latest approval from **any** reviewer other than the PR author
@@ -2224,6 +2258,29 @@ set a calendar reminder or create a similar automation.
 
 Issues discovered during end-to-end adoption testing. Each entry describes
 a symptom, the root cause, and the fix.
+
+### Stale or missing protected-approval-gate check
+
+**Symptom:** A PR's gate check is missing or does not reflect current reviews
+or policy. A capped publisher rerun may show `startup_failure` with no jobs;
+`gh run view` may report a workflow file issue.
+
+**Fix:** For one PR, find its latest `pull_request_target` publisher run in
+Actions and rerun it (for example, `gh run rerun <run-id> --repo <owner/repo>`).
+For all open PRs, dispatch `protected-approval-gate-backfill` or
+`protected-approval-gate-reconcile` from Actions. These rerun existing
+publisher runs and cannot repair a missing run or a run at the rerun limit.
+Check the run's `run_attempt` in the Actions API when diagnosing the cap.
+
+For a capped or missing run, push a commit to the PR branch or edit the PR
+body to create a new `pull_request_target` event and publisher run; body edits
+also work for Dependabot and Renovate PRs. A fresh event also picks up fixes
+to the publisher workflow and helpers that rerunning an old run would miss.
+Dispatching the publisher itself does not help: a dispatched job check attaches
+to the default-branch commit, not the PR head. See
+[Decision 5](design/protected-approval-gate-job-check.md#decision-5--review-events-trigger-the-publisher-via-post-actionsrunsrun_idrerun) for the attachment rationale.
+
+---
 
 ### Images and workflow refs not found
 

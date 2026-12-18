@@ -1,0 +1,3 @@
+## Protected approval gate reconcile migration
+
+Compared with v0.5.0, `ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES` now selects a UTC cadence of 5, 10, 15, 20, 30, or 60 minutes (default 10), instead of a minimum time since the last successful sweep. Scheduled sweeps skip while the gate is disabled. Update the caller schedule and concurrency blocks along with the reusable pin; unsupported intervals must be changed before upgrading. For manual-only operation, remove the caller's `schedule` block and retain `workflow_dispatch`. See the [adoption guide](https://github.com/mfrancza/agentic-development-workflow/blob/main/docs/adopting.md#choosing-whether-to-schedule-reconcile) for migration, rerun limits, and recovery.

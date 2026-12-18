@@ -37,9 +37,9 @@ export async function run(): Promise<void> {
   if (result.status === "rerun-triggered") {
     core.notice(`Triggered publisher rerun (run ${result.runId}) for PR #${prNumber}.`);
   } else if (result.status === "no-prior-run") {
-    core.warning(`No prior pull_request_target publisher run found for PR #${prNumber}. The independent scheduled sweep may help; inspect the publisher runs and retry if needed.`);
+    core.warning(`No prior pull_request_target publisher run found for PR #${prNumber}. Push a commit or edit the PR body to create a publisher run.`);
   } else {
-    core.warning(`Rerun API error for PR #${prNumber}: ${result.message}. The independent scheduled sweep may help; inspect the publisher runs and retry if needed.`);
+    core.warning(`Rerun API error for PR #${prNumber}: ${result.message}. Dispatch reconcile or inspect the publisher run and retry.`);
   }
 }
 

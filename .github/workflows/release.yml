@@ -251,6 +251,11 @@ jobs:
           _REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # Remove the next-release notes file from main after this release.
+          notes=""
+          if [[ -f .github/next-release-notes.md ]]; then
+            notes="$(cat .github/next-release-notes.md)"
+          fi
           gh api \
             --method POST \
             -H "Accept: application/vnd.github+json" \
@@ -258,5 +263,6 @@ jobs:
             "/repos/${_REPO}/releases" \
             -f "tag_name=${_VERSION}" \
             -f "name=${_VERSION}" \
+            -f "body=${notes}" \
             -F "generate_release_notes=true" \
             -f "make_latest=true"
