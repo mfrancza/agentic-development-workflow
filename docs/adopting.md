@@ -41,6 +41,7 @@ Complete these steps in order before wiring up any reusable workflows.
    [Reusable workflows](#reusable-workflows) below into `.github/workflows/`.
 9. **Apply manual settings** — see [Manual repository settings](#manual-repository-settings)
    (fork-PR approval policy and interaction limit). Apply these after the repo is public.
+10. **Check Actions event policies** — see the [public-repository prerequisite](#actions-event-policies-for-public-repositories) for adopted callers.
 
 ---
 
@@ -49,6 +50,7 @@ Complete these steps in order before wiring up any reusable workflows.
 - [Quick-start checklist](#quick-start-checklist)
 - [Choosing which components to adopt](#choosing-which-components-to-adopt)
 - [Common prerequisites](#common-prerequisites)
+  - [Actions event policies for public repositories](#actions-event-policies-for-public-repositories)
 - [Version pinning](#version-pinning)
 - [Terraform modules](#terraform-modules)
   - [labels](#labels-module)
@@ -123,6 +125,7 @@ resolves threads it marks addressed.
 - [ ] GitHub App: **allowlist-resolver** when `AGENT_ALLOWLIST` contains an `org/team-slug` reference
 - [ ] Secrets: `REVIEWER_APP_ID`, `REVIEWER_APP_PRIVATE_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`
 - [ ] [`agent-review` reusable workflow](#agent-review-reusable-workflow)
+- [ ] [Actions event policy](#actions-event-policies-for-public-repositories) for public repositories
 - [ ] (Optional) [`agent-respond-review` reusable workflow](#agent-respond-review-reusable-workflow) — if you also use the developer agent and want it to respond to reviewer feedback
 
 ---
@@ -143,11 +146,64 @@ Every component.
 - [ ] GitHub App: **allowlist-resolver** when any agent user list contains an `org/team-slug` reference
 - [ ] All secrets (see [Common prerequisites](#common-prerequisites))
 - [ ] All reusable workflows (see [Reusable workflows](#reusable-workflows))
+- [ ] [Actions event policies](#actions-event-policies-for-public-repositories) for public repositories
 - [ ] [Manual repository settings](#manual-repository-settings)
 
 ---
 
 ## Common prerequisites
+
+### Actions event policies for public repositories
+
+Since December 2, 2026, GitHub blocks `pull_request_target` by default in
+[affected public repositories](https://github.blog/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)
+unless an applicable event policy allows it. Private and internal repositories
+are outside this new default, although their applicable policies still apply.
+The Terraform [`actions-policy` module](#actions-policy-module) manages the
+Actions dependency allowlist; configure workflow event policies separately.
+
+A repository administrator should check applicable repository, organization,
+and, where applicable, enterprise policies: protections layer across levels.
+In **Settings → Actions → Policies** at the appropriate repository or
+organization, create an Actions policy with enforcement set to **Active**,
+target the repository and each exact caller workflow path, and configure its
+event restriction to allow only the events that caller actually uses. An
+**Evaluate** policy reports impact but does not enforce the allowance. Use the
+actual paths if you renamed your callers; scope only the workflows you adopt:
+
+| Caller path | Events to allow | Use |
+| --- | --- | --- |
+| `.github/workflows/protected-approval-gate-publisher.yml` | `pull_request_target` | Approval-gate publisher, including fork PRs |
+| `.github/workflows/agent-review.yml` | `pull_request_target` | Review on `labeled` and `synchronize` |
+| `.github/workflows/agent-resolve-conflicts-labeled.yml` | `pull_request_target` | On-demand resolution on `labeled` |
+| `.github/workflows/terraform-ci.yml` | `pull_request_target`, `push` | Terraform plan and apply, if adopted after the separate review below |
+
+The separate `.github/workflows/agent-resolve-conflicts.yml` caller uses `push`
+and `workflow_dispatch`, not `pull_request_target`; preserve those events if a
+policy targets it. Restrict policy actors where appropriate, while allowing
+identities that must trigger each workflow. A policy does not replace the
+callers' existing authorization: retain the sender allowlist for labeled
+requests and the same-repository checks for review and labeled resolution.
+The review `synchronize` path relies on the existing label and same-repository
+check, rather than a sender check. See [GitHub's policy instructions](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
+and [security guidance](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+
+**Terraform CI requires a separate trust decision.** The PR plan checks out
+same-repository PR-head Terraform configuration and runs it with Terraform and
+GitHub credentials; base-branch workflow and helper code do not make that
+configuration trusted. Review who can write same-repository branches and the
+[Terraform CI threat model](design/terraform-ci.md) before allowing its plan
+event. Keep the same-repository guard. If an event policy targets this caller,
+allow `push` as well so apply on `main` continues to run. External adopters
+should also read the [Terraform CI adoption limitation](#terraform-ci-reusable-yml-is-not-available-for-external-adoption-in-v0).
+
+After configuration, trigger a fresh eligible PR event for each adopted caller
+and verify the expected job runs in Actions. For example, edit a ready PR for
+the publisher, apply `agent:review` or `agent:resolve-conflicts` as an
+authorized sender on a same-repository PR for the respective caller, or open
+an eligible same-repository PR touching Terraform for plan. Follow the
+[startup failure troubleshooting](#startup_failure-with-zero-jobs) if no jobs
+start.
 
 ### GitHub App identities
 
@@ -900,6 +956,7 @@ read-only so the container cannot commit or push.
   `OPENAI_API_KEY`, `XAI_API_KEY`.
 - Actions variables: `AGENT_ALLOWLIST`, `DEFAULT_MODEL`.
 - Labels: `agent:review` from the `labels` module.
+- For public repositories, an applicable [event policy](#actions-event-policies-for-public-repositories) for the caller.
 - **The caller MUST use `pull_request_target`** (not `pull_request`). This
   ensures the workflow YAML and build context are always loaded from the base
   branch, never from the PR head, preventing a PR-authored Dockerfile or
@@ -1281,6 +1338,12 @@ If the agent cannot resolve a conflict confidently, it aborts, applies
   authored by the developer agent. When `pr-number` is provided via
   `workflow_dispatch`, enumeration is skipped and this value is not used.
 
+The push and manual caller below is separate from the optional labeled caller
+`.github/workflows/agent-resolve-conflicts-labeled.yml`. The latter uses
+`pull_request_target` and needs an applicable [event policy](#actions-event-policies-for-public-repositories)
+in affected public repositories. Retain its nonempty sender and same-repository
+checks and the reusable's sender authorization.
+
 **Caller stub.**
 
 ```yaml
@@ -1630,6 +1693,8 @@ preview check shows what the gate would decide and is never required.
   results current after the gate is re-enabled, so do not skip them.
 
 **Caller stubs.**
+
+For public repositories, configure the publisher's [event policy](#actions-event-policies-for-public-repositories) before enabling the gate.
 
 The publisher runs on `pull_request_target` only, so it always executes
 trusted base-branch code and can publish results for fork pull requests. Do
@@ -2267,11 +2332,27 @@ set a calendar reminder or create a similar automation.
 Issues discovered during end-to-end adoption testing. Each entry describes
 a symptom, the root cause, and the fix.
 
+### `startup_failure` with zero jobs
+
+**Symptom:** A workflow run ends in `startup_failure` before any jobs start.
+Check the run-page annotation or **Actions → Policy insights** at the applicable
+repository or organization first for a blocked event. If a policy blocked it,
+correct the [event policy](#actions-event-policies-for-public-repositories),
+then trigger a fresh eligible PR event and confirm the expected job runs.
+
+If no event block is reported, inspect the annotation for other startup errors,
+including missing credentials or workflow validation. For a publisher rerun,
+check `run_attempt` in the Actions API: the 50-rerun limit can produce the same
+zero-job symptom. A job that actually started and failed has job logs to
+inspect instead. See [stale or missing gate checks](#stale-or-missing-protected-approval-gate-check)
+for recovery from a capped or missing publisher run.
+
 ### Stale or missing protected-approval-gate check
 
 **Symptom:** A PR's gate check is missing or does not reflect current reviews
 or policy. A capped publisher rerun may show `startup_failure` with no jobs;
-`gh run view` may report a workflow file issue.
+`gh run view` may report a workflow file issue. First check for an event-policy
+block as described in [`startup_failure` with zero jobs](#startup_failure-with-zero-jobs).
 
 **Fix:** For one PR, find its latest `pull_request_target` publisher run in
 Actions and rerun it (for example, `gh run rerun <run-id> --repo <owner/repo>`).
@@ -2644,7 +2725,9 @@ Terraform GitHub App. Attempting to call it from an external repository will
 fail at the composite-action resolution step.
 
 External repositories that need Terraform CI should copy the workflow and its
-helper composite actions directly, or build a bespoke CI workflow.
+helper composite actions directly, or build a bespoke CI workflow. Review the
+[Terraform CI event-policy and trust guidance](#actions-event-policies-for-public-repositories)
+before allowing its PR plan event.
 
 See [docs/design/reusable-workflow-helper-resolution.md](design/reusable-workflow-helper-resolution.md)
 Decision 6 for the rationale. This restriction may be revisited in a future

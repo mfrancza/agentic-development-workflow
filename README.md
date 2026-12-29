@@ -126,7 +126,7 @@ See **[docs/adopting.md](docs/adopting.md)** for the complete consumer
 adoption guide, including:
 
 - Adoption profiles (labels-only, grooming only, review only, full pipeline)
-- Common prerequisites (GitHub Apps, secrets, Terraform provider config)
+- Common prerequisites (GitHub Apps, secrets, Terraform provider config, and [public-repository event policies](docs/adopting.md#actions-event-policies-for-public-repositories))
 - Version pinning strategy (pin an exact release tag such as `@v0.2.1`; the moving `@v0` is not advised before 1.0)
 - Per-module and per-workflow sections with copy-paste wiring snippets
 - Manual repository settings (fork-PR approval policy, interaction limit)
@@ -186,6 +186,8 @@ Terraform cannot create GitHub Apps, so do this first in the GitHub UI under **S
 Then install the developer-agent, reviewer-agent, terraform-ci, and release-ci Apps on this repository (sidebar → **Install App** → **Install** next to your username → **Only select repositories** → pick `agentic-development-workflow`). Install allowlist-resolver on the repository-owning organization so it can read that organization's team membership. Terraform deliberately does not manage App installations (the GitHub API endpoints for it reject OAuth user tokens, which is what `gh auth token` issues).
 
 ### 2. Run Terraform
+
+For public repositories, check the [Actions event-policy prerequisite](docs/adopting.md#actions-event-policies-for-public-repositories) for the workflows you adopt.
 
 `terraform/terraform.tfvars` is committed in this repository and contains the
 operational configuration for this deployment (repo owner/name, agent allowlist,
@@ -371,7 +373,7 @@ To verify all secrets are configured before triggering a workflow run, list the 
 gh secret list --repo <owner>/<repo>
 ```
 
-For the Terraform CI pipeline specifically, confirm that `TERRAFORM_APP_ID`, `TERRAFORM_APP_PRIVATE_KEY`, and `TF_API_TOKEN` all appear in the output. If any are missing, re-run the corresponding `gh secret set` command above. A missing secret causes `startup_failure` on the Terraform CI workflow before any job starts — `gh secret list` is the fastest way to identify which secret is absent.
+For the Terraform CI pipeline specifically, confirm that `TERRAFORM_APP_ID`, `TERRAFORM_APP_PRIVATE_KEY`, and `TF_API_TOKEN` all appear in the output. If any are missing, re-run the corresponding `gh secret set` command above. A missing secret can cause `startup_failure` before any job starts. An event-policy block can cause the same symptom; check the run annotation or Policy insights first, then check the secret names. See [startup failure troubleshooting](docs/adopting.md#startup_failure-with-zero-jobs).
 
 ### GitHub team references
 
