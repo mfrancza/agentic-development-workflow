@@ -86,7 +86,9 @@ describe("protected approval gate sweep contract", () => {
 
   it("keeps the documented caller and both Terraform cadence sets in sync", () => {
     const caller = documentedCaller("reconcile");
-    const scheduleBlock = caller.match(/^  schedule:\n((?:    - cron: '[^']+'\n)+)/m);
+    const docs = readRepoFile("docs/adopting.md");
+    const scheduleBlock = docs.slice(docs.indexOf("To opt into scheduled reconciliation"))
+      .match(/^  schedule:\n((?:    - cron: '[^']+'\n)+)/m);
     if (!scheduleBlock) throw new Error("Missing documented schedule block");
     const schedules = [...scheduleBlock[1].matchAll(/^    - cron: '([^']+)'$/gm)].map((match) => match[1]);
     expect(schedules).toEqual(Object.values(mapping));
@@ -95,7 +97,9 @@ describe("protected approval gate sweep contract", () => {
     }
     expect(caller).toMatch(/^  workflow_dispatch:$/m);
     expect(caller).toContain("interval-minutes: ${{ vars.ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES }}");
-    expect(caller).toContain("group: protected-approval-gate-reconcile-${{ github.event.schedule || 'manual' }}");
+    expect(caller).not.toMatch(/^  schedule:/m);
+    expect(caller).toContain("group: protected-approval-gate-reconcile\n");
+    expect(docs).toContain("protected-approval-gate-reconcile-${{ github.event.schedule || 'manual' }}");
     expect(caller).toMatch(/^  cancel-in-progress: false$/m);
     expect(caller).not.toMatch(/^\s+if:/m);
     expect(new Set([...schedules, "manual"]).size).toBe(schedules.length + 1);

@@ -238,11 +238,11 @@ export async function run(): Promise<void> {
           core.notice(`Triggered publisher rerun (run ${rerunResult.runId}) for sibling PR #${siblingNumber} on departed SHA ${departedSha}.`);
           rerunLines.push(`- PR #${siblingNumber}: rerun triggered (run ${rerunResult.runId})`);
         } else if (rerunResult.status === "no-prior-run") {
-          core.warning(`No prior pull_request_target publisher run found for sibling PR #${siblingNumber}; the independent scheduled sweep may help.`);
-          rerunLines.push(`- PR #${siblingNumber}: no prior run found — skipped; independent scheduled sweep may help`);
+          core.warning(`No prior pull_request_target publisher run found for sibling PR #${siblingNumber}; create a publisher run by pushing a commit or editing the PR body.`);
+          rerunLines.push(`- PR #${siblingNumber}: no prior run found — skipped; push a commit or edit the PR body to create a publisher run`);
         } else {
-          core.warning(`Rerun API error for sibling PR #${siblingNumber}: ${rerunResult.message}; the independent scheduled sweep may help.`);
-          rerunLines.push(`- PR #${siblingNumber}: rerun API error (${rerunResult.message}) — independent scheduled sweep may help`);
+          core.warning(`Rerun API error for sibling PR #${siblingNumber}: ${rerunResult.message}; dispatch reconcile or inspect the publisher run and retry.`);
+          rerunLines.push(`- PR #${siblingNumber}: rerun API error (${rerunResult.message}) — dispatch reconcile or inspect the publisher run and retry`);
         }
       }
       await core.summary.addRaw(rerunLines.join("\n")).write();
