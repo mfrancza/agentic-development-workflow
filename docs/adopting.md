@@ -2013,20 +2013,13 @@ jobs:
       repo: ${{ github.repository }}
 ```
 
-`.github/workflows/protected-approval-gate-reconcile.yml` (optional schedule
-and manual recovery):
+`.github/workflows/protected-approval-gate-reconcile.yml` (manual recovery;
+the recommended default):
 
 ```yaml
 name: protected-approval-gate-reconcile
 
 on:
-  schedule:
-    - cron: '*/5 * * * *'
-    - cron: '*/10 * * * *'
-    - cron: '*/15 * * * *'
-    - cron: '*/20 * * * *'
-    - cron: '*/30 * * * *'
-    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -2035,7 +2028,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: protected-approval-gate-reconcile-${{ github.event.schedule || 'manual' }}
+  group: protected-approval-gate-reconcile
   cancel-in-progress: false
 
 jobs:
@@ -2046,11 +2039,26 @@ jobs:
       interval-minutes: ${{ vars.ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES }}
 ```
 
-The reusable selects the matching UTC cron for `ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES`: `5`, `10`, `15`, `20`, `30`, or `60` minutes; an empty input defaults to `10`. Scheduled events skip without allocating a runner when the gate is disabled or unset, the cron does not match, or a directly configured interval is unsupported or noncanonical. Skipped workflow-run records may still appear. Manual reconcile dispatch and backfill bypass the gate and interval checks, including for invalid values. For manual-only operation, remove the `schedule` block and keep `workflow_dispatch`.
+Manual reconcile and backfill bypass the gate and interval checks. Monitor checks
+and dispatch recovery when needed. To opt into scheduled reconciliation, add
+all six cron entries below under `on:` and change the concurrency group to
+`protected-approval-gate-reconcile-${{ github.event.schedule || 'manual' }}`:
 
-The example above describes the reusable on main and the next release after `v0.5.0`. In `v0.5.0`, the interval instead specifies the minimum elapsed time since the last successful sweep. This setting now selects a UTC wall-clock cadence, not a minimum elapsed time since the last successful sweep. GitHub may delay or drop scheduled events, and delayed ticks may run close together. Concurrency is partitioned by cron with a separate manual group, so manual and differently scheduled sweeps can overlap. A long sweep can also cause pending runs in the same group to be replaced; retry manually or wait for the next scheduled sweep if needed.
+```yaml
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '*/10 * * * *'
+    - cron: '*/15 * * * *'
+    - cron: '*/20 * * * *'
+    - cron: '*/30 * * * *'
+    - cron: '0 * * * *'
+```
 
-**Upgrade migration.** When updating the reusable pin, replace the old five-minute-only schedule and concurrency blocks with the blocks above in the same change. Updating the pin alone leaves the default ten-minute cadence without a matching event. Previously supported integer values outside `5`, `10`, `15`, `20`, `30`, and `60` must be changed to a supported cadence before upgrading; Terraform rejects them, while direct Actions-variable edits skip scheduled sweeps without a diagnostic runner. If a sweep does not run, inspect the variable and caller schedule.
+The reusable selects the matching UTC cron for `ENABLE_PROTECTED_APPROVAL_GATE_RECONCILE_MINUTES`: `5`, `10`, `15`, `20`, `30`, or `60` minutes; an empty input defaults to `10` when scheduling is enabled. Scheduled events skip without allocating a runner when the gate is disabled or unset, the cron does not match, or a directly configured interval is unsupported or noncanonical. Skipped workflow-run records may still appear.
+
+The example above describes the reusable on main and the next release after `v0.5.0`. In `v0.5.0`, the interval instead specifies the minimum elapsed time since the last successful sweep. This setting now selects a UTC wall-clock cadence, not a minimum elapsed time since the last successful sweep. GitHub may delay or drop scheduled events, and delayed ticks may run close together. With the optional schedule, concurrency is partitioned by cron with a separate manual group, so manual and differently scheduled sweeps can overlap. A long sweep can also cause pending runs in the same group to be replaced; retry manually or wait for the next scheduled sweep if needed.
+
+**Upgrade migration.** To adopt the recommended manual-only default, remove the caller's `schedule` block and retain `workflow_dispatch`. To keep scheduling, update the reusable pin, schedule and concurrency blocks together as described above. Updating the pin alone leaves the default ten-minute cadence without a matching event in an old five-minute-only caller. Previously supported integer values outside `5`, `10`, `15`, `20`, `30`, and `60` must be changed to a supported cadence before upgrading; Terraform rejects them, while direct Actions-variable edits skip scheduled sweeps without a diagnostic runner. If a sweep does not run, inspect the variable and caller schedule.
 
 ### Choosing whether to schedule reconcile
 
@@ -2060,8 +2068,8 @@ cleanup lost to pending-run replacement, and stale results after policy
 variables change. It also refreshes checks after re-enabling the gate. Manual
 backfill or reconcile covers the same cases when an operator dispatches it;
 the normal event-driven publisher and dispatcher remain active in manual-only
-operation. To run manual-only, remove the `schedule` block above and retain
-`workflow_dispatch`. Monitor checks and dispatch recovery when needed.
+operation. The example above defaults to manual-only; opt into the schedule
+when its recovery benefits justify the cost and rerun consumption.
 
 Each sweep fans out to open PRs and reruns each available publisher run,
 consuming runner time both for the sweep and for publisher jobs. This repository
