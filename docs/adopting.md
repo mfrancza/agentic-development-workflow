@@ -2013,8 +2013,7 @@ jobs:
       repo: ${{ github.repository }}
 ```
 
-`.github/workflows/protected-approval-gate-reconcile.yml` (scheduled safety
-net and manual recovery):
+The reconcile example is a temporary test of retrying a previously escalated conflict.
 
 ```yaml
 name: protected-approval-gate-reconcile
