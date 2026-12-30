@@ -55,6 +55,14 @@ on:
           agent container.
         type: string
         required: true
+      credential-environment:
+        description: >
+          Optional Actions environment for the App and model secrets used by
+          the authorize and resolve jobs. Leave empty to use caller secrets
+          without binding an environment.
+        required: false
+        type: string
+        default: ''
       image:
         description: >
           Pre-built agent image reference to pull (e.g.
@@ -168,6 +176,7 @@ jobs:
     needs: state-gate
     if: needs.state-gate.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
+    environment: ${{ inputs.credential-environment }}
     permissions:
       contents: read
     steps:
@@ -318,6 +327,7 @@ jobs:
     needs: find-conflicted-prs
     if: needs.find-conflicted-prs.outputs.conflicted_prs != '[]'
     runs-on: ubuntu-24.04
+    environment: ${{ inputs.credential-environment }}
     timeout-minutes: 60
     permissions:
       contents: read

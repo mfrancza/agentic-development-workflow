@@ -1324,6 +1324,15 @@ jobs:
 > When `pr-number` is provided via `workflow_dispatch`, enumeration is skipped
 > and this input is not used.
 
+For environment-scoped credentials, set the optional
+`credential-environment` input to your protected Actions environment.
+Keep the named secret mappings in the caller. The reusable binds the
+environment on the jobs that authorize the sender and run the resolver.
+Configure its deployment rules for the refs those jobs may use, and store
+the credentials only in the environment when those rules are the access
+boundary. Leaving the input empty preserves caller-secret behavior.
+[GitHub environment secrets in reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
+
 **Trust considerations.** The developer-agent token has Contents (R/W) and
 Workflows (R/W) to push resolution commits. The workflow triggers on `push` to
 `main` (a trusted branch) and on `workflow_dispatch` (also trusted), so

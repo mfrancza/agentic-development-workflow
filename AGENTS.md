@@ -342,6 +342,8 @@ Reusable workflows (`*-reusable.yml`) that reference local composite actions mus
 
 The fix is an explicit, required `helpers-ref` reusable-workflow input. Each affected reusable workflow declares `helpers-ref` as a required string input with no default. Repository-owned caller stubs pass `helpers-ref: ${{ github.sha }}`; external callers pass the same tag or SHA they use in their `uses:` line — e.g. `helpers-ref: v0` alongside `uses: ...@v0`. An exact-tag or SHA caller passes the identical selector to both.
 
+The conflict resolver also accepts optional `credential-environment`. It binds the named Actions environment to the jobs that consume App or model secrets. See the [resolver adopting guide](docs/adopting.md#agent-resolve-conflicts-reusable-workflow) for secret mappings and ref restrictions.
+
 Each helper-consuming job runs the following bootstrap sequence before any composite action is loaded:
 
 1. **Validate** that the required `helpers-ref` input is non-empty — fail with `::error::` if not.

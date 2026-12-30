@@ -51,6 +51,16 @@ describe("on-demand conflict resolution workflow contract", () => {
     }
   });
 
+  it("binds an opt-in credential environment to the jobs that consume App or model secrets", () => {
+    expect(reusable).toMatch(/^ {6}credential-environment:\n(?:.*\n)*? {8}required: false\n {8}type: string\n {8}default: ''$/m);
+    for (const name of ["authorize", "resolve"]) {
+      expect(job(name)).toContain("environment: ${{ inputs.credential-environment }}");
+    }
+    for (const name of ["state-gate", "find-conflicted-prs"]) {
+      expect(job(name)).not.toMatch(/^    environment:/m);
+    }
+  });
+
   it("checks open state before authorization and finding PRs", () => {
     const state = job("state-gate");
     const authorize = job("authorize");
