@@ -73,10 +73,40 @@ approval from the maintainer and a second eligible approval from the
 reviewer App when the configured custom threshold is two. The identity
 matrix and three-approval cases stay in #960.
 
-Use only reviewed candidate code with sandbox credentials. Automated
-dispatch accepts a known suite and uses the candidate already pinned in
-reviewed sandbox configuration. Only the candidate deployed by a reviewed sandbox PR receives those
-credentials.
+### Credential boundary for dispatched runs
+
+GitHub can dispatch the workflow from a selected branch or tag, including
+a revision of the launcher that has not been reviewed. Use GitHub's
+deployment branch rules to enforce credential access. Create a
+`sandbox-main` environment with **Selected branches and tags**, one
+branch rule matching `main` exactly, and no tag rules. Keep `main` protected.
+Store sandbox App private keys and model keys only as environment secrets.
+Exclude those secrets from repository-level and organization-level access
+for the sandbox. A job that drops the environment or names a different
+environment therefore has no fallback credentials.
+[Dispatch refs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+· [Environment branch rules and secrets](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+Every Actions job that reads these secrets or mints a token from them uses
+the restricted environment. This includes downstream agent and reader jobs
+that run after the launcher. For a reusable workflow, attach the environment
+to the job that consumes the secret and pass the named secret mapping
+through each call layer. A caller's `uses:` job cannot attach an environment
+on behalf of the called job. Add opt-in environment support where a
+candidate workflow needs it, with compatibility checks for existing callers.
+Each credentialed job checks its required values are present without
+printing them. Keep minted credentials inside the job that needs them.
+[Environment secrets in reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
+
+The launcher accepts a known suite, checks the dispatch ref, and takes its
+driver and candidate pin from reviewed sandbox configuration. The GitHub
+environment rule still applies when a different workflow revision omits
+the launcher's ref check. If a suite's real event runs a credentialed job
+on a ref that cannot use `sandbox-main`, defer that suite until it has a
+reviewed credential path for that event. In particular, the optional live
+`pull_request_review` response case may run on a PR merge ref. Its fixture
+replay remains valid evidence for #850. Keep PR refs out of the environment
+allowlist.
 
 ## Decision 3 — Pin the candidate at each boundary
 
@@ -172,6 +202,18 @@ unregistered target, and demonstrates recovery from interrupted setup or
 cleanup. The feature suites keep their own results and can be added
 incrementally.
 
+### Credential-boundary acceptance
+
+Before adding real keys, run an inert canary check in `sandbox-main`.
+Dispatch from protected `main` and verify the approved credential-consuming
+job can read the canary, including through the reusable job path where
+applicable. Report presence only. Then dispatch a test branch and a test
+tag that request the same environment with the launcher's ref check
+removed. Verify GitHub rejects each protected job before its first step.
+A second probe without the environment must find the canary absent.
+Record dispatch refs, deployment and job outcomes, and the secret-scope
+check. Provision real keys only after these checks pass.
+
 ## Out of scope
 
 - Provisioning accounts, memberships, or public fork fixtures for #960.
@@ -187,7 +229,8 @@ incrementally.
 | Work | Depends on | Completion evidence |
 |---|---|---|
 | Provision the private sandbox, its Terraform state, ruleset, and developer App. Document bootstrap and reset. | Maintainer approval for the owner, repo, and sandbox credentials | Sandbox baseline and reviewable Terraform plan |
-| Create pinned caller and fixture templates and run the manual conflict sweep. | Sandbox bootstrap and approved model access | Real push, resolver merge and comment, and clean reset |
+| Bind the launcher and credential-consuming jobs to the restricted environment and verify with a canary. | Sandbox bootstrap and environment support in the candidate workflows | Main succeeds. Other refs are rejected at the environment. An unbound job has no canary. |
+| Create pinned caller and fixture templates and run the manual conflict sweep. | Verified credential boundary and approved model access | Real push, resolver merge and comment, and clean reset |
 | Extract the shared driver and add sandbox-only dispatch, lease, and evidence capture. | Manual sweep | Repeatable run and recovery drill |
 | Add the live gate and real reconcile schedule suites. | Sandbox publisher and driver | Observed merge-box, schedule, runner, and rerun evidence |
 | Add the scheduled Dependabot suite. | Driver and approved reader plus qualifying alert | Actual scheduled handoff, capacity, and cleanup evidence |
