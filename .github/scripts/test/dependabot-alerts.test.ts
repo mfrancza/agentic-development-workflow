@@ -43,6 +43,8 @@ function sourceResponse(source = evidence()): unknown {
     file3: source.npmConfigs[1] === null ? null : blob(source.npmConfigs[1]), file4: null, file5: null } };
 }
 const head = { repository: { id: "repository-id", defaultBranchRef: { target: { oid: sha } } } };
+const githubPathErrorBody = "The affected dependencies were `local-module`.\n\n" +
+  "To use path-based dependencies with Dependabot the paths must be relative, resolve to a directory in this project's source code, and contain a valid JavaScript project.";
 
 describe("alert normalization and classification", () => {
   it("recognizes the synthetic npm local-path case, not an upstream code alone", () => {
@@ -51,6 +53,19 @@ describe("alert normalization and classification", () => {
     const candidate = alert();
     candidate.update!.error!.body = "some other error";
     expect(classifyAlert(candidate, evidence())).toEqual({ eligible: false, reason: "unverified-error-shape" });
+  });
+
+  it.each([
+    [githubPathErrorBody, { eligible: true }],
+    [githubPathErrorBody.replace("`local-module`", "`another-module`"), { eligible: false, reason: "unverified-source-access" }],
+    [githubPathErrorBody.replace("`local-module`", "`../local-module`"), { eligible: false, reason: "unverified-error-shape" }],
+    [`${githubPathErrorBody}\n\nAdditional details.`, { eligible: false, reason: "unverified-error-shape" }],
+    [`${githubPathErrorBody}\n\nAuthentication failed.`, { eligible: false, reason: "unverified-source-access" }],
+  ])("verifies GitHub's Markdown local-path error %#", (body, expected) => {
+    const candidate = alert();
+    candidate.update!.error!.title = "Dependabot couldn't fetch all your path-based dependencies";
+    candidate.update!.error!.body = body;
+    expect(classifyAlert(candidate, evidence())).toEqual(expected);
   });
 
   it.each([2, 3])("accepts npm v%s link targets with public dependency declarations", version => {

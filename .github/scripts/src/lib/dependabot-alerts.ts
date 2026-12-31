@@ -138,6 +138,17 @@ export async function revalidateAlert(client: Octokit, owner: string, name: stri
   return alert;
 }
 
+function reportedLocalDependencies(body: string): string[] | null {
+  const message = body.trim();
+  const plain = /^The following path based dependencies could not be retrieved: ([@a-zA-Z0-9_./, -]+)$/.exec(message);
+  if (plain) return plain[1].replace(/\.$/, "").split(/,\s*/);
+
+  const [details, guidance, ...extra] = message.split("\n\n");
+  if (extra.length || guidance !== "To use path-based dependencies with Dependabot the paths must be relative, resolve to a directory in this project's source code, and contain a valid JavaScript project.") return null;
+  const markdown = /^The affected dependencies were `((?:@[a-zA-Z0-9._-]+\/)?[a-zA-Z0-9._-]+)`\.$/.exec(details);
+  return markdown ? [markdown[1]] : null;
+}
+
 export function classifyAlert(alert: Alert | null, evidence?: NpmSourceEvidence | null): Eligibility {
   if (!alert || !alert.advisory || !alert.vulnerability) return { eligible: false, reason: "missing-data" };
   if (alert.state !== "OPEN") return { eligible: false, reason: "not-open" };
@@ -151,12 +162,11 @@ export function classifyAlert(alert: Alert | null, evidence?: NpmSourceEvidence 
   if (/auth|credential|token|password|private|forbidden|unauthorized|registry|network|timed?\s*out|rate.limit|proxy|transport/i.test(errorText)) {
     return { eligible: false, reason: "unverified-source-access" };
   }
-  if (!/^The following path based dependencies could not be retrieved: [@a-zA-Z0-9_./, -]+\.?$/.test(alert.update.error.body.trim())) {
-    return { eligible: false, reason: "unverified-error-shape" };
-  }
+  const reported = reportedLocalDependencies(alert.update.error.body);
+  if (!reported) return { eligible: false, reason: "unverified-error-shape" };
   const paths = sourcePaths(alert.manifestPath);
   if (!evidence || !paths || !/^[0-9a-f]{40}$/i.test(evidence.sha) || evidence.npmConfigs.length !== paths.length - 4 || alert.manifestFilename !== "package-lock.json") return { eligible: false, reason: "unverified-source-access" };
-  return evaluateNpmSource(alert, evidence);
+  return evaluateNpmSource(alert, evidence, reported);
 }
 
 export interface NpmSourceEvidence {
@@ -213,7 +223,7 @@ export async function readNpmSourceEvidence(client: Octokit, owner: string, name
     dependabotConfig: files.slice(-2).filter((file): file is string => file !== null).join("\n") || null };
 }
 
-function evaluateNpmSource(alert: Alert, evidence: NpmSourceEvidence): Eligibility {
+function evaluateNpmSource(alert: Alert, evidence: NpmSourceEvidence, reported: string[]): Eligibility {
   if (evidence.npmConfigs.some(config => config !== null && config.trim()) ||
       (evidence.dependabotConfig !== null && evidence.dependabotConfig.trim())) return { eligible: false, reason: "unverified-source-access" };
   try {
@@ -233,9 +243,7 @@ function evaluateNpmSource(alert: Alert, evidence: NpmSourceEvidence): Eligibili
         else if (!/^[\d\s.*^~<>=|+-]+$/.test(value)) return { eligible: false, reason: "unverified-source-access" };
       }
     }
-    const error = alert.update?.error;
-    const reported = error?.body.trim().replace(/^The following path based dependencies could not be retrieved: /, "").replace(/\.$/, "").split(/,\s*/);
-    if (!reported?.length || reported.some(name => !localDependencies.has(name))) return { eligible: false, reason: "unverified-source-access" };
+    if (reported.some(name => !localDependencies.has(name))) return { eligible: false, reason: "unverified-source-access" };
     let found = false;
     for (const [path, value] of Object.entries(packages)) {
       const entry = object(value);
