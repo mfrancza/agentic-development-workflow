@@ -51,7 +51,7 @@ async function ensureContainerGone(name) {
 }
 
 /** Run the container, returning its exit status and whether capture succeeded. */
-async function runContainer(name, args, env, capturePath, patterns) {
+async function runContainer(name, args, env, capture, patterns) {
   // One shared pipe keeps stdout and stderr in order and stops a chunk of one
   // from splitting a secret in the other.
   const child = spawn("bash", ["-c", 'exec docker "$@" 2>&1', "docker", "run", "--rm", "--name", name, ...args], {
@@ -75,7 +75,6 @@ async function runContainer(name, args, env, capturePath, patterns) {
   });
 
   const live = new StreamRedactor(patterns);
-  const capture = openSync(capturePath, "wx", 0o600);
   let captured = true;
   child.stdout.on("data", (chunk) => {
     try {
@@ -87,7 +86,6 @@ async function runContainer(name, args, env, capturePath, patterns) {
   });
   const status = await exited;
   process.stdout.write(live.end());
-  closeSync(capture);
   return { status: interrupted && status === 0 ? 130 : status, captured };
 }
 
@@ -141,11 +139,21 @@ async function launch(temp, dockerArgs) {
       env[SECRET_NAMES_MANIFEST] = JSON.stringify(injected);
       args.push("-e", SECRET_NAMES_MANIFEST);
     }
-    const run = await runContainer(name, [...args, ...dockerArgs], env, capturePath, patterns);
-    status = run.status;
+    // Opened before anything is spawned, so a failure here starts no container.
+    const capture = openSync(capturePath, "wx", 0o600);
+    let run;
+    let gone = false;
+    try {
+      run = await runContainer(name, [...args, ...dockerArgs], env, capture, patterns);
+      status = run.status;
+    } finally {
+      // Also on failure: the container holds credentials and must not outlive us.
+      gone = await ensureContainerGone(name);
+      closeSync(capture);
+    }
 
     if (!run.captured) throw new RedactionError("could not capture container output");
-    if (!(await ensureContainerGone(name))) throw new RedactionError("could not confirm that the container stopped");
+    if (!gone) throw new RedactionError("could not confirm that the container stopped");
     artifactDir = mkdtempSync(join(temp, "agent-logs-"));
     redactFile(capturePath, join(artifactDir, "container.log"), patterns);
     copyTranscripts(join(mount, "session"), join(artifactDir, "session"), patterns);

@@ -254,6 +254,49 @@ describe("launcher", () => {
     expect(result.outputs["logs-ready"]).toBeUndefined();
   });
 
+  /** Runs the launcher with a module that patches Node built-ins loaded first. */
+  function runPatched(patch: string, mode: string, extraEnv: Record<string, string> = {}) {
+    const { state, args, env } = setup("developer", "sonnet", "ANTHROPIC_API_KEY", mode, extraEnv);
+    const preload = join(state, "preload.cjs");
+    writeFileSync(preload, `${patch}\nrequire("node:module").syncBuiltinESMExports();\n`);
+    // SIGKILL: a catchable signal would trigger the launcher's own container cleanup and hide a leak.
+    const result = spawnSync(process.execPath, ["--require", preload, ...args], {
+      env, encoding: "utf8", timeout: 15_000, killSignal: "SIGKILL",
+    });
+    return { ...inspect(state), state, status: result.status, stdout: result.stdout };
+  }
+
+  it("does not start a container when the capture file cannot be created", () => {
+    const result = runPatched(`
+      const fs = require("node:fs");
+      const open = fs.openSync;
+      fs.openSync = (path, ...rest) => {
+        if (String(path).endsWith("docker-output.log")) throw Object.assign(new Error("full"), { code: "ENOSPC" });
+        return open(path, ...rest);
+      };`, "ok");
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("no logs will be uploaded: ENOSPC");
+    expect(result.outputs["logs-ready"]).toBe("false");
+    expect(existsSync(join(result.state, "docker-argv"))).toBe(false);
+    expect(result.temp).toEqual([]);
+  });
+
+  it("stops the container when the launcher fails after starting it", () => {
+    const result = runPatched(`
+      const cp = require("node:child_process");
+      const spawn = cp.spawn;
+      cp.spawn = (...args) => {
+        const child = spawn(...args);
+        if (args[0] === "bash") child.stdout.once("data", () => child.emit("error", new Error("injected")));
+        return child;
+      };`, "hang", { FAKE_STUCK: "1" });
+    expect(result.status).toBe(1);
+    expect(result.outputs["logs-ready"]).toBe("false");
+    const pid = Number(readFileSync(join(result.state, "pid"), "utf8"));
+    expect(() => process.kill(pid, 0)).toThrow();
+    expect(result.temp).toEqual([]);
+  }, 20_000);
+
   async function startHanging() {
     const fixture = setup("developer", "sonnet", "ANTHROPIC_API_KEY", "hang");
     const child = spawn(process.execPath, fixture.args, { env: fixture.env, stdio: ["ignore", "pipe", "inherit"] });
