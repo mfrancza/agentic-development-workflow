@@ -63,7 +63,7 @@ module "agent_vars" {
     developer = false
     review    = false
   }
-  # reviewer_models = ["claude-sonnet-4-5", "gpt-6-astra"]  # omit or leave [] to disable multi-reviewer; use models from different providers for diversity
+  # reviewer_models = ["claude-sonnet-5-6", "gpt-6-astra"]  # omit or leave [] to disable multi-reviewer; use models from different providers for diversity
   # review_model_pairing = {
   #   enabled           = true
   #   policy            = "different-vendor-same-class"
@@ -104,7 +104,7 @@ module "agent_vars" {
     developer = false
     review    = false
   }
-  # reviewer_models = ["claude-sonnet-4-5", "gpt-6-astra"]  # omit or leave [] to disable multi-reviewer; use models from different providers for diversity
+  # reviewer_models = ["claude-sonnet-5-6", "gpt-6-astra"]  # omit or leave [] to disable multi-reviewer; use models from different providers for diversity
   # review_model_pairing = {
   #   enabled           = true
   #   policy            = "different-vendor-same-class"
