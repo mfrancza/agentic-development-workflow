@@ -30,6 +30,7 @@ source "${SCRIPTS_DIR}/lib/secret-redaction.sh"
 source "${SCRIPTS_DIR}/lib/pre-commit-checks.sh"
 source "${SCRIPTS_DIR}/lib/branch-push.sh"
 source "${SCRIPTS_DIR}/lib/model-push-guard.sh"
+source "${SCRIPTS_DIR}/lib/outgoing-secret-guard.sh"
 source "${SCRIPTS_DIR}/lib/reply-only-rereview.sh"
 
 # -----------------------------------------------------------------------------
@@ -448,7 +449,7 @@ action_implement() {
     HEAD_BEFORE_CLAUDE="$(git rev-parse HEAD)"
     AGENT_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     log "Running Claude to implement solution"
-    run_agent "implement.md" \
+    with_outgoing_secret_guard "$HEAD_BEFORE_CLAUDE" run_agent "implement.md" \
         "Implement a solution for this GitHub issue.
 
 Repository: ${GITHUB_REPO}
@@ -516,7 +517,7 @@ Fix the issues and commit the changes locally. Do not push; the entrypoint publi
     pre_commit_checks_run "$HEAD_BEFORE_CLAUDE" "$GITHUB_PR_NUMBER"
 
     log "Pushing fixes"
-    git push origin "$BRANCH_NAME"
+    with_outgoing_secret_guard "" git push origin "$BRANCH_NAME"
 
     inject_authored_by_marker "$GITHUB_PR_NUMBER"
 }
@@ -692,7 +693,7 @@ action_fix_deployment() {
 
     HEAD_BEFORE_CLAUDE="$(git rev-parse HEAD)"
     log "Running Claude to fix deployment"
-    run_agent "fix-deployment.md" \
+    with_outgoing_secret_guard "$HEAD_BEFORE_CLAUDE" run_agent "fix-deployment.md" \
         "Deployment failed on main for issue #${GITHUB_ISSUE_NUMBER}.
 
 Workflow run: ${GITHUB_RUN_ID}
@@ -702,7 +703,7 @@ ${LOGS}
 Diagnose and fix the deployment failure."
 
     log "Pushing fix branch"
-    git push origin "$FIX_BRANCH"
+    with_outgoing_secret_guard "$HEAD_BEFORE_CLAUDE" git push origin "$FIX_BRANCH"
 
     FIX_PR_URL="$(gh pr create \
         --repo "$GITHUB_REPO" \
@@ -761,9 +762,10 @@ action_design() {
     log "Creating branch ${BRANCH_NAME}"
     git checkout -b "$BRANCH_NAME"
 
+    HEAD_BEFORE_CLAUDE="$(git rev-parse HEAD)"
     AGENT_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     log "Running Claude to produce design"
-    run_agent "design.md" \
+    with_outgoing_secret_guard "$HEAD_BEFORE_CLAUDE" run_agent "design.md" \
         "Design a solution for this GitHub issue.
 
 Repository: ${GITHUB_REPO}
@@ -877,7 +879,7 @@ action_resolve_conflicts() {
 
     if [ "$MERGE_EXIT" -eq 0 ]; then
         log "Clean merge — pushing ${BRANCH_NAME}"
-        git push origin "$BRANCH_NAME"
+        with_outgoing_secret_guard "" git push origin "$BRANCH_NAME"
         return 0
     elif [ "$MERGE_EXIT" -ne 1 ]; then
         # Hard error (not a standard conflict); do not apply human-required —
@@ -915,7 +917,7 @@ ${LINKED_ISSUE_BODY}"
 
     log "Invoking Claude to resolve conflicts"
     set +e
-    CLAUDE_OUTPUT="$(run_agent "resolve-conflicts.md" \
+    CLAUDE_OUTPUT="$(with_outgoing_secret_guard "" run_agent "resolve-conflicts.md" \
         "Resolve merge conflicts on PR #${GITHUB_PR_NUMBER} in ${GITHUB_REPO}.
 
 Branch: ${BRANCH_NAME}
@@ -1079,7 +1081,7 @@ Please review each file, resolve the conflicts intentionally, commit the merge, 
 Automated resolution by resolve-conflicts agent."
 
     log "Pushing ${BRANCH_NAME}"
-    git push origin "$BRANCH_NAME"
+    with_outgoing_secret_guard "" git push origin "$BRANCH_NAME"
 
     log "Posting resolution summary as PR comment"
     SUMMARY_BODY="## Conflict resolution summary

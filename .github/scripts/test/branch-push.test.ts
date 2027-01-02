@@ -52,6 +52,8 @@ function runHelper(start = baseline, overrides: NodeJS.ProcessEnv = {}) {
   return spawnSync("bash", ["-euo", "pipefail", "-c", `
     log() { printf '%s\n' "$*"; }
     source "$HELPER"
+    source "$(dirname "$HELPER")/secret-redaction.sh"; secret_redaction_init
+    source "$(dirname "$HELPER")/outgoing-secret-guard.sh"
     branch_push_review "$BRANCH" "$START"
   `], {
     cwd: agent,

@@ -36,6 +36,8 @@ For `fix-checks` and `respond-review`, the model tests and commits locally, then
 
 The planned temporary model-session pre-push guard diagnoses an ordinary in-session push and directs the model to commit locally and return. Client hooks can be bypassed with `--no-verify`, configuration overrides, another clone, or an API; they are not authorization or containment. See the [guard design](docs/design/fix-checks-entrypoint-publication.md).
 
+When injected secrets are present, every agent push is scanned first, and a match or scan error stops the push and fails the run; see [Entrypoint publication safety](AGENTS.md#entrypoint-publication-safety) for recovery.
+
 If an entrypoint push is rejected, rerun from the current remote or manually recover unpublished local commits if they remain available; the ephemeral clone may not survive. Do not retry with force or a newly fetched lease to force publication. The [shared concurrency lock](docs/design/shared-branch-concurrency-group.md) does not cover humans or other outside writers. See the [respond-review publication safety design](docs/design/entrypoint-force-with-lease.md) for its checkout-pinned lease.
 
 ## How it works

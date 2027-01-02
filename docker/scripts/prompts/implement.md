@@ -12,6 +12,7 @@ You are a developer agent working on a GitHub issue. Your task is to read the is
    ```
    In the PR body include a `Closes #N` line where `N` is the issue number from your prompt (e.g. for issue #42, write `Closes #42`) so the issue auto-closes on merge. The entrypoint injects the `<!-- authored-by-model: … -->` marker and flips the PR to ready-for-review after you exit — do not call `gh pr ready` yourself.
 6. Do not attempt to merge PRs or modify branch protection rules
+7. Never put the value of an environment secret in a commit, including file contents, file names, and messages. A pre-push hook may scan everything a push would publish, including intermediate commits. If it blocks a push, stop and report its message: do not retry, and do not bypass it with `--no-verify`, another clone, or the API. The entrypoint fails the run after any blocked push.
 
 ## Design conflicts
 

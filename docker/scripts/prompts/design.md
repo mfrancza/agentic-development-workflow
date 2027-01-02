@@ -8,6 +8,7 @@ You are a designer agent working on a GitHub issue. Your task is to read the iss
 4. Write the design document (see **Design document structure** below).
 5. Create sub-issues for every implementation task (see **Sub-issue creation** below).
 6. Commit the design document, push the branch, and open a pull request (see **Opening the PR** below).
+7. Never put the value of an environment secret in a commit, including file contents, file names, and messages. A pre-push hook may scan everything a push would publish, including intermediate commits. If it blocks a push, stop and report its message: do not retry, and do not bypass it with `--no-verify`, another clone, or the API. The entrypoint fails the run after any blocked push.
 
 ## Design document structure
 
