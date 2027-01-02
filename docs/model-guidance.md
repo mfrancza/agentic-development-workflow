@@ -62,8 +62,8 @@ capability across vendors. This supersedes the Anthropic-only scope of
 | Tier alias | Series used for this pricing review | When to reach for it |
 |---|---|---|
 | `model:haiku` | Claude Haiku 5.5 | Clearly mechanical changes: typo, comment, single config value, or a small documentation correction with no research or design decisions. If uncertain, choose Sonnet. |
-| `model:sonnet` | Claude Sonnet 5.5 | Non-trivial but well-specified implementation, scoped debugging, or a straightforward dependency upgrade. The cost-conscious Anthropic choice for typical scoped work. |
-| `model:opus` | Claude Opus 5.5 | Deep reasoning, architectural design, cross-cutting refactors, new agent types, security-sensitive changes, ambiguous scope, or issues classified `plan`. Highest capability among the three Anthropic grooming choices, not the entire vendor catalog. |
+| `model:sonnet` | Claude Sonnet 5.6 | Non-trivial but well-specified implementation, scoped debugging, or a straightforward dependency upgrade. The cost-conscious Anthropic choice for typical scoped work. |
+| `model:opus` | Claude Opus 5.6 | Deep reasoning, architectural design, cross-cutting refactors, new agent types, security-sensitive changes, ambiguous scope, or issues classified `plan`. Highest capability among the three Anthropic grooming choices, not the entire vendor catalog. |
 
 Aliases float with the Claude Code CLI; the repository passes them through rather than pinning
 these series. Current 5.5 IDs such as `model:claude-haiku-5-5` are dateless, fixed model
@@ -74,8 +74,10 @@ The [current Anthropic overview][anthropic-models] also describes models outside
 tiers, including Fable 5.1. It now recommends starting with Opus 5 for most workloads.
 **Sonnet is this repository's cost-conscious Anthropic grooming choice, not Anthropic's current default recommendation.**
 Do not extend grooming to additional families just because the vendor offers them.
-`model:claude-fable-5-1` is provisioned for manual selection (operators may apply it to override the
-default) but is not a grooming-agent choice — the groomer selects only tier aliases for Anthropic.
+`model:claude-fable-5-1` and `model:claude-fable-5-2` are provisioned for manual selection (operators may apply it to override the
+default) but are not grooming-agent choices — the groomer selects only tier aliases for Anthropic.
+
+Claude Opus 5.6 requires 30-day data retention unless the organization is eligible for zero data retention; noncompliant Claude API requests fail with a 400 error. Check [Anthropic’s retention requirements](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) before use. Fable 5.2 also has retention and access requirements.
 
 ### OpenAI models (grooming and manual selection)
 
@@ -131,8 +133,8 @@ resolver treats as equivalent for pairing purposes).
 | Class | Anthropic | OpenAI | xAI |
 |---|---|---|---|
 | `haiku` | `haiku`, `claude-haiku-4-5`, `claude-haiku-5-5` | `gpt-5.6-luna`, `gpt-6-luna` | `grok-build-0.1` |
-| `sonnet` | `sonnet`, `claude-sonnet-4-5`, `claude-sonnet-5-5` | `gpt-5.6-terra`, `gpt-6.1-terra` | `grok-4.3`, `grok-4.20-0309-non-reasoning`, `grok-4.5` |
-| `opus` | `opus`, `claude-opus-5-5`, `claude-fable-5-1` | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6.1-sol` | `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.6`, `grok-4.7` |
+| `sonnet` | `sonnet`, `claude-sonnet-5-5`, `claude-sonnet-5-6` | `gpt-5.6-terra`, `gpt-6.1-terra` | `grok-4.3`, `grok-4.20-0309-non-reasoning`, `grok-4.5` |
+| `opus` | `opus`, `claude-opus-5-5`, `claude-opus-5-6`, `claude-fable-5-1`, `claude-fable-5-2` | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6.1-sol` | `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.6`, `grok-4.7` |
 
 No model currently appears under more than one class. If a future edit places a model in multiple
 classes, add a short paragraph here naming the model, listing every class it appears under in the

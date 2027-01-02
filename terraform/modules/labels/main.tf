@@ -25,10 +25,9 @@ terraform {
 #    (Grok) models. For Anthropic, the labels split into three tiers:
 #    (1) tier aliases (`model:sonnet`/`model:opus`/`model:haiku`) — the
 #    grooming agent applies these based on complexity, and each resolves to
-#    the latest snapshot of its series; (2) generic series tags (e.g.
-#    `model:claude-sonnet-4-5`, `model:claude-3-5-haiku-latest`) — pin to a
-#    named series while still floating across snapshots; (3) pinned snapshot
-#    IDs (e.g. `model:claude-sonnet-4-5-20250929`) — fully reproducible.
+#    the latest snapshot of its series; (2) model IDs (e.g.
+#    `model:claude-sonnet-5-6`) — fixed snapshots for newer models; (3) pinned snapshot
+#    IDs (e.g. `model:claude-haiku-4-5-20251001`) — fully reproducible.
 #    The entrypoint accepts any `claude-*` model ID, so ad-hoc pinned labels
 #    that are not pre-provisioned here still route correctly at runtime.
 #  - model:<agent-type>:<name> per-agent overrides (take precedence over
@@ -98,6 +97,18 @@ locals {
     # these labels provide the current lineup in the GitHub label picker.
     # Routing by prefix doesn't mean the pinned Claude Code CLI can run a new
     # model; see docs/model-guidance.md "Adding a Model".
+    "model:claude-opus-5-6" = {
+      color       = "1d76db"
+      description = "Run agents pinned to Claude Opus 5.6 (overrides DEFAULT_MODEL)."
+    }
+    "model:claude-sonnet-5-6" = {
+      color       = "1d76db"
+      description = "Run agents pinned to Claude Sonnet 5.6 (overrides DEFAULT_MODEL)."
+    }
+    "model:claude-fable-5-2" = {
+      color       = "1d76db"
+      description = "Run agents pinned to Claude Fable 5.2 (overrides DEFAULT_MODEL)."
+    }
     "model:claude-opus-5-5" = {
       color       = "1d76db"
       description = "Run agents pinned to Claude Opus 5.5 (overrides DEFAULT_MODEL)."
