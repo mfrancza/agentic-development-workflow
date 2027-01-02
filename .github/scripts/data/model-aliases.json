@@ -1,0 +1,21 @@
+{
+  "aliases": {
+    "claude-haiku-latest": "claude-haiku-5-5",
+    "claude-sonnet-latest": "claude-sonnet-5-6",
+    "claude-opus-latest": "claude-opus-5-6",
+    "claude-fable-latest": "claude-fable-5-2",
+    "gpt-luna-latest": "gpt-6-luna",
+    "gpt-terra-latest": "gpt-6.1-terra",
+    "gpt-sol-latest": "gpt-6.2-sol",
+    "gpt-astra-latest": "gpt-6.3-astra",
+    "grok-latest": "grok-4.7",
+    "grok-non-reasoning-latest": "grok-4.20-0309-non-reasoning",
+    "grok-reasoning-latest": "grok-4.20-0309-reasoning",
+    "grok-multi-agent-latest": "grok-4.20-multi-agent-0309"
+  },
+  "synonyms": {
+    "sonnet": "claude-sonnet-latest",
+    "opus": "claude-opus-latest",
+    "haiku": "claude-haiku-latest"
+  }
+}

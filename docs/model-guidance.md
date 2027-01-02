@@ -516,3 +516,7 @@ current selection guidance.
   and provider notes written per
   [issue #334](https://github.com/mfrancza/agentic-development-workflow/issues/334) and the
   design in [`docs/design/agent-usage-guidance.md`](design/agent-usage-guidance.md) decisions 1–3.
+
+### Image model aliases
+
+Both images resolve repository-owned model aliases from `.github/scripts/data/model-aliases.json` before choosing a provider. The bare `sonnet`, `opus`, and `haiku` names now resolve to the same fixed IDs as their canonical aliases rather than floating in the Claude CLI. Logs record the requested and resolved IDs and the map's SHA-256 digest. Fixed IDs remain unchanged. After editing the map, run `npx tsx src/generate-model-aliases.ts` in `.github/scripts` and commit both generated adapters. Keep workflow helper and image releases aligned when introducing a new fixed model. The developer and reviewer Docker build contexts remain `docker/` and `docker/reviewer/` respectively.

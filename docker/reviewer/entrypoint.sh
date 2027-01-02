@@ -46,9 +46,8 @@ log() {
 resolve_provider() {
     local model="$1"
     case "$model" in
-        # Anthropic — top-level aliases (Claude Code CLI resolves to the latest
-        # snapshot of each series) plus every model ID that begins with the
-        # stable `claude-` namespace. This covers current dateless fixed IDs
+        # Anthropic — legacy aliases and every model ID in the
+        # stable `claude-` namespace. Ingress resolves aliases before routing. This covers current dateless fixed IDs
         # (e.g. `claude-sonnet-5-5`) and legacy dated snapshots alike. See
         # docs/design/anthropic-model-labels.md for the rationale — the
         # explicit-allowlist trade-off from docs/design/multi-provider-models.md
@@ -212,6 +211,13 @@ trap '_exit_code=$?; _log_capture_exit || _exit_code=$((_exit_code ? _exit_code 
 # Preamble: resolve provider and validate credentials/required vars
 # (before any gh call, clone, or agent invocation)
 # -----------------------------------------------------------------------------
+
+# Resolve at image ingress before provider routing or credential selection.
+REQUESTED_MODEL="$AGENT_MODEL"
+AGENT_MODEL="$(node "${SCRIPTS_DIR}/lib/model-aliases.cjs" "$REQUESTED_MODEL")"
+export AGENT_MODEL
+log "Requested model: ${REQUESTED_MODEL}; resolved model: ${AGENT_MODEL}"
+log "Model alias map SHA-256: $(node "${SCRIPTS_DIR}/lib/model-aliases.cjs" --digest)"
 
 # 1. Resolve the provider from AGENT_MODEL; unknown model → fail loud
 AGENT_PROVIDER="$(resolve_provider "$AGENT_MODEL")"
