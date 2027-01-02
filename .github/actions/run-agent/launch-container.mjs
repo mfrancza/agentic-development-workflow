@@ -22,8 +22,11 @@ import { constants } from "node:os";
 import { join } from "node:path";
 import {
   FRAMEWORK_SECRET_NAMES, RedactionError, SECRET_NAMES_MANIFEST, StreamRedactor, collectSecrets, compilePatterns,
-  copyTranscripts, describeError, parseSecretNames, redactFile, secretForms,
+  copyTranscripts, describeError, redactFile, secretForms,
 } from "../../../docker/scripts/lib/secret-redaction.mjs";
+import {
+  OMITTED_NAMES_MANIFEST, PUBLIC_NAMES_MANIFEST, parseExtraEnv,
+} from "../../../docker/scripts/lib/extra-env.mjs";
 
 const PRIVATE_PREFIX = "run-agent-private-";
 const CONTAINER_LOGS = "/home/agent/logs";
@@ -113,11 +116,36 @@ async function cleanup(temp) {
   }
 }
 
+/**
+ * Turn the caller's bundles into name-only `-e` arguments and the environment
+ * the Docker client reads the values from. Values come only from the bundles,
+ * never from a runner variable of the same name, and neither raw bundle is
+ * passed on.
+ */
+function extraEnvironment() {
+  const { _EXTRA_ENV: publicBundle, _EXTRA_SECRET_ENV: secretBundle } = process.env;
+  delete process.env._EXTRA_ENV;
+  delete process.env._EXTRA_SECRET_ENV;
+  const { values, publicNames, secretNames, omittedNames } = parseExtraEnv(publicBundle, secretBundle);
+  const env = { ...process.env, ...values };
+  const args = Object.keys(values).flatMap((name) => ["-e", name]);
+  for (const [manifest, names] of [
+    [SECRET_NAMES_MANIFEST, secretNames],
+    [PUBLIC_NAMES_MANIFEST, publicNames],
+    [OMITTED_NAMES_MANIFEST, omittedNames],
+  ]) {
+    if (!names.length) continue;
+    env[manifest] = JSON.stringify(names);
+    args.push("-e", manifest);
+  }
+  return { env, args, secretNames };
+}
+
 async function launch(temp, dockerArgs) {
+  const extra = extraEnvironment();
   const delivered = FRAMEWORK_SECRET_NAMES.filter((name) =>
     dockerArgs.some((arg, i) => arg === name && dockerArgs[i - 1] === "-e"));
-  const injected = parseSecretNames(process.env._INJECTED_SECRET_NAMES);
-  const secrets = collectSecrets(process.env, [...delivered, ...injected]);
+  const secrets = collectSecrets(extra.env, [...delivered, ...extra.secretNames]);
   registerMasks(secrets);
   const patterns = compilePatterns(secrets);
 
@@ -133,18 +161,13 @@ async function launch(temp, dockerArgs) {
     chmodSync(mount, 0o777); // the container's uid may differ from the runner's
     writeFileSync(join(privateDir, "container-name"), name);
 
-    const args = ["-v", `${mount}:${CONTAINER_LOGS}`];
-    const env = { ...process.env };
-    if (injected.length) {
-      env[SECRET_NAMES_MANIFEST] = JSON.stringify(injected);
-      args.push("-e", SECRET_NAMES_MANIFEST);
-    }
+    const args = ["-v", `${mount}:${CONTAINER_LOGS}`, ...extra.args];
     // Opened before anything is spawned, so a failure here starts no container.
     const capture = openSync(capturePath, "wx", 0o600);
     let run;
     let gone = false;
     try {
-      run = await runContainer(name, [...args, ...dockerArgs], env, capture, patterns);
+      run = await runContainer(name, [...args, ...dockerArgs], extra.env, capture, patterns);
       status = run.status;
     } finally {
       // Also on failure: the container holds credentials and must not outlive us.

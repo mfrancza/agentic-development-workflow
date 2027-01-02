@@ -27,6 +27,7 @@ source "${SCRIPTS_DIR}/lib/fix-checks-guard.sh"
 # (WORK_DIR, GITHUB_REPO, GH_TOKEN), and redact_secrets from
 # secret-redaction.sh.
 source "${SCRIPTS_DIR}/lib/secret-redaction.sh"
+source "${SCRIPTS_DIR}/lib/extra-env.sh"
 source "${SCRIPTS_DIR}/lib/pre-commit-checks.sh"
 source "${SCRIPTS_DIR}/lib/branch-push.sh"
 source "${SCRIPTS_DIR}/lib/model-push-guard.sh"
@@ -170,16 +171,18 @@ ${user_prompt}"
 run_agent() {
     local prompt_file="$1"
     shift
+    # The same injected-variable section for every provider; empty without extras.
+    local user_prompt="$*${_EXTRA_ENV_CONTEXT:-}"
 
     case "$AGENT_PROVIDER" in
         anthropic)
-            run_anthropic "$prompt_file" "$@"
+            run_anthropic "$prompt_file" "$user_prompt"
             ;;
         openai)
-            run_openai "$prompt_file" "$@"
+            run_openai "$prompt_file" "$user_prompt"
             ;;
         xai)
-            run_xai "$prompt_file" "$@"
+            run_xai "$prompt_file" "$user_prompt"
             ;;
         *)
             log "ERROR: Unknown provider '${AGENT_PROVIDER}'" >&2
@@ -307,8 +310,9 @@ agent_escalated_issue() {
 # Installed before the preamble so env-validation errors are captured too.
 # -----------------------------------------------------------------------------
 
-# Snapshot secret values first: nothing that runs later can change what the
-# redaction passes look for.
+# Reject invalid injected names and unset omitted ones, then snapshot secret
+# values: nothing that runs later can change what the redaction passes look for.
+extra_env_init
 secret_redaction_init
 
 mkdir -p /home/agent/logs

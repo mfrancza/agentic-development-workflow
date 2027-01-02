@@ -9,6 +9,7 @@ on:
       image: { required: false, type: string, default: '' }
       reviewer-models: { required: false, type: string, default: '' }
       logs-retention-days: { required: false, type: number, default: 30 }
+      extra-env: { required: false, type: string, default: '' }
       helpers-ref:
         required: true
         type: string
@@ -24,6 +25,7 @@ on:
       ANTHROPIC_API_KEY: { required: false }
       OPENAI_API_KEY: { required: false }
       XAI_API_KEY: { required: false }
+      AGENT_EXTRA_ENV: { required: false }
       ALLOWLIST_RESOLVER_APP_ID: { required: false }
       ALLOWLIST_RESOLVER_APP_PRIVATE_KEY: { required: false }
 
@@ -143,12 +145,13 @@ jobs:
     # from the branch's current worker version. Bump the pin before merging
     # any worker contract change. See README "Releasing".
     # release-self-pin: agent-review-worker-reusable.yml  # rewritten at release by .github/actions/rewrite-self-ref-pins
-    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-worker-reusable.yml@v0.3.0
+    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-worker-reusable.yml@v0.6.0
     with:
       pr-number: ${{ inputs.pr-number }}
       image: ${{ inputs.image }}
       reviewer-models: ${{ inputs.reviewer-models }}
       logs-retention-days: ${{ inputs.logs-retention-days }}
+      extra-env: ${{ inputs.extra-env }}
       helpers-ref: ${{ inputs.helpers-ref }}
     secrets:
       REVIEWER_APP_ID: ${{ secrets.REVIEWER_APP_ID }}
@@ -156,3 +159,4 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      AGENT_EXTRA_ENV: ${{ secrets.AGENT_EXTRA_ENV }}

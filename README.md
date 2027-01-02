@@ -128,7 +128,7 @@ See **[docs/adopting.md](docs/adopting.md)** for the complete consumer
 adoption guide, including:
 
 - Adoption profiles (labels-only, grooming only, review only, full pipeline)
-- Common prerequisites (GitHub Apps, secrets, Terraform provider config, and [public-repository event policies](docs/adopting.md#actions-event-policies-for-public-repositories))
+- Common prerequisites (GitHub Apps, secrets, Terraform provider config, [public-repository event policies](docs/adopting.md#actions-event-policies-for-public-repositories), and [extra environment variables for agents](docs/adopting.md#extra-environment-variables-for-agents))
 - Version pinning strategy (pin an exact release tag such as `@v0.2.1`; the moving `@v0` is not advised before 1.0)
 - Per-module and per-workflow sections with copy-paste wiring snippets
 - Manual repository settings (fork-PR approval policy, interaction limit)

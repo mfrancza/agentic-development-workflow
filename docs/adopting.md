@@ -51,6 +51,7 @@ Complete these steps in order before wiring up any reusable workflows.
 - [Choosing which components to adopt](#choosing-which-components-to-adopt)
 - [Common prerequisites](#common-prerequisites)
   - [Actions event policies for public repositories](#actions-event-policies-for-public-repositories)
+  - [Extra environment variables for agents](#extra-environment-variables-for-agents)
 - [Version pinning](#version-pinning)
 - [Terraform modules](#terraform-modules)
   - [labels](#labels-module)
@@ -319,15 +320,15 @@ gh secret set XAI_API_KEY              --body "<key>"   # required for xAI Grok 
 | Reusable                                     | Required secrets                                                | Optional secrets                                                  |
 | -------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `agent-auto-trigger-reusable.yml`            | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
-| `agent-design-reusable.yml`                  | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
-| `agent-fix-checks-reusable.yml`              | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`              |
-| `agent-fix-deployment-reusable.yml`          | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`              |
-| `agent-groom-reusable.yml`                   | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
-| `agent-implement-reusable.yml`               | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-design-reusable.yml`                  | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-fix-checks-reusable.yml`              | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`              |
+| `agent-fix-deployment-reusable.yml`          | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`              |
+| `agent-groom-reusable.yml`                   | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-implement-reusable.yml`               | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
 | `agent-pr-merged-reusable.yml`               | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | —                                                                 |
-| `agent-resolve-conflicts-reusable.yml`       | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
-| `agent-respond-review-reusable.yml`          | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
-| `agent-review-reusable.yml`                  | `REVIEWER_APP_ID`, `REVIEWER_APP_PRIVATE_KEY`                   | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-resolve-conflicts-reusable.yml`       | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-respond-review-reusable.yml`          | `DEVELOPER_APP_ID`, `DEVELOPER_APP_PRIVATE_KEY`                 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
+| `agent-review-reusable.yml`                  | `REVIEWER_APP_ID`, `REVIEWER_APP_PRIVATE_KEY`                   | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `AGENT_EXTRA_ENV`, `ALLOWLIST_RESOLVER_APP_ID`, `ALLOWLIST_RESOLVER_APP_PRIVATE_KEY` |
 | `ci-reusable.yml`                            | —                                                               | —                                                                 |
 | `protected-approval-gate-sweep-reusable.yml` | —                                                               | —                                                                 |
 | `secret-scan-reusable.yml`                   | —                                                               | —                                                                 |
@@ -337,6 +338,42 @@ gh secret set XAI_API_KEY              --body "<key>"   # required for xAI Grok 
 > **Note:** `terraform-ci-reusable.yml` is consumer-only for this repo and is not
 > part of the externally published adoption surface in v0 — see the
 > [adoption gotcha](#terraform-ci-reusable-yml-is-not-available-for-external-adoption-in-v0).
+
+### Extra environment variables for agents
+
+Every agent reusable that runs a container accepts two optional bundles of `NAME=value` lines. Nothing is passed unless a caller stub opts in:
+
+- `extra-env` (input): public values. They appear in workflow logs.
+- `AGENT_EXTRA_ENV` (secret): credentials. Each value is masked, redacted from logs and transcripts, and checked against outgoing commits.
+
+```yaml
+    with:
+      # ...the stub's existing inputs
+      extra-env: |
+        PROJECT_TEST_MODE=integration
+    secrets:
+      # ...the stub's existing secrets
+      AGENT_EXTRA_ENV: |
+        PROJECT_PACKAGE_TOKEN=${{ secrets.PROJECT_PACKAGE_READ_TOKEN }}
+```
+
+**Choosing credentials.** Inject only credentials that give read-only access, write to a sandbox, or make changes that someone else must approve. Masking, redaction, and the outgoing check catch accidents; they do not stop an agent that deliberately leaks a value. `agent-groom` reads the least trusted text, so give it credentials only when it needs them.
+
+**Format.**
+
+- Each line is split at its first `=`, and the rest is kept exactly as written. Quotes, `$`, `#`, and backslashes have no special meaning.
+- Multiline values are not supported.
+- An empty value, including one from a secret that does not exist, leaves the variable unset, even if the image defines a default.
+- A line without `=`, an invalid name, a reserved name, or a name used twice (also across both bundles) fails the run before the container starts.
+- Names used by the framework, the model CLIs, Git, Docker, or the shell are reserved, as are all-lowercase names other than the proxy variables (such as `https_proxy`) and `npm_config_*`. The full list is in [`extra-env.mjs`](../docker/scripts/lib/extra-env.mjs).
+
+**Where to opt in.** Add the bundles to each stub that needs them. Recovery stubs, such as `agent-fix-checks-poll.yml` and `agent-resolve-conflicts-labeled.yml`, are separate callers and need their own entries.
+
+**Environment secrets.** A caller's `secrets:` block cannot read secrets stored in an Actions environment, so a line that refers to one arrives empty. Use repository or organization secrets in the bundle.
+
+**Version matching.** Use an image from the same release as the workflow. An older image does not redact these values or check outgoing commits for them.
+
+**Different owners.** Passing a composed bundle has been tested only between repositories with the same owner. Calls across owners are tracked in [#960](https://github.com/mfrancza/agentic-development-workflow/issues/960).
 
 ### Terraform provider config
 
