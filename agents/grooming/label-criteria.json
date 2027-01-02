@@ -94,15 +94,9 @@
     "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
     "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
   },
-  "model:grok-build-0.1": {
-    "description": "Use xAI grok-build-0.1 as the issue-wide model; per-agent overrides may coexist.",
-    "criteria": "Select only when xAI is the chosen provider under docs/model-guidance.md. Mechanical changes, targeted checks, and bounded build-focused coding experiments. Do not use for research, ambiguous scope, or architectural plans.",
-    "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
-    "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
-  },
   "model:grok-4.3": {
     "description": "Use xAI grok-4.3 as the issue-wide model; per-agent overrides may coexist.",
-    "criteria": "Select only when xAI is the chosen provider under docs/model-guidance.md. Lower-cost scoped diagnosis or routine implementation with clear requirements. Use a design-capable xAI model for plan issues or ambiguous scope.",
+    "criteria": "Select only when xAI is the chosen provider under docs/model-guidance.md. Mechanical tasks and lower-cost scoped diagnosis or routine implementation with clear requirements. Use a design-capable xAI model for plan issues or ambiguous scope.",
     "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
     "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
   },

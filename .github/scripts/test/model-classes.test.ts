@@ -235,7 +235,11 @@ describe("model-classes: getClass accessor", () => {
   it("returns the class for a known model", () => {
     expect(getClass("sonnet")).toBe("sonnet");
     expect(getClass("gpt-5.6-sol")).toBe("opus");
-    expect(getClass("grok-build-0.1")).toBe("haiku");
+    expect(getClass("grok-4.3")).toBe("sonnet");
+  });
+
+  it("returns undefined for the retired grok-build-0.1 id", () => {
+    expect(getClass("grok-build-0.1")).toBeUndefined();
   });
 
   it("returns undefined for an unknown model", () => {
@@ -257,6 +261,10 @@ describe("model-classes: getCanonicalPick accessor", () => {
   it("returns undefined for an unknown vendor", () => {
     expect(getCanonicalPick("sonnet", "google")).toBeUndefined();
   });
+
+  it("returns undefined when the xAI haiku class is empty", () => {
+    expect(getCanonicalPick("haiku", "xai")).toBeUndefined();
+  });
 });
 
 describe("model-classes: listModels accessor", () => {
@@ -272,6 +280,10 @@ describe("model-classes: listModels accessor", () => {
 
   it("returns an empty array for an unknown vendor", () => {
     expect(listModels("sonnet", "google")).toEqual([]);
+  });
+
+  it("returns an empty array for the empty xAI haiku class", () => {
+    expect(listModels("haiku", "xai")).toEqual([]);
   });
 
   it("canonical pick from getCanonicalPick matches listModels[0]", () => {
