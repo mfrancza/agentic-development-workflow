@@ -113,21 +113,19 @@ run_xai() {
 
     local system_prompt
     system_prompt="$(cat "${SCRIPTS_DIR}/prompts/${prompt_file}")"
-    # Grok Build CLI has no separate --system-prompt-file flag; prepend the
-    # per-action system prompt to the task prompt with the same `---` separator
-    # convention used by run_openai().
-    # Verified at implementation time (grok v1.0.13 via `grok --help`):
+    # Prepend the per-action system prompt to the task prompt with the same
+    # `---` separator convention used by run_openai(). Grok v1.0.122 also
+    # exposes --system-prompt-file; the existing combined prompt is retained.
+    # Verified with grok v1.0.122 via `grok --help`:
     #   --prompt-file /dev/stdin: reads the single-turn prompt from stdin
-    #     (the --single / -p flag's `-` sigil does NOT read from stdin;
-    #     --prompt-file /dev/stdin is the correct path for piped input)
     #   --model (-m) <MODEL>: model ID to use
-    #   --max-turns <N>: maximum number of agent turns (flag present at v1.0.13)
+    #   --max-turns <N>: maximum number of agent turns
     #   --always-approve: auto-approve all tool executions; avoids interactive
     #     permission prompts in headless CI runs (equivalent to Claude Code's
     #     --dangerously-skip-permissions)
-    # No --sandbox flag: the Grok Build CLI v1.0.13 `workspace` sandbox profile
-    # requires bubblewrap (bwrap), which is not installed in this image; no
-    # equivalent no-bwrap profile is available at v1.0.13. The reviewer image's
+    # No --sandbox flag: sandboxing is off by default absent configuration
+    # overrides; v1.0.122 also accepts `--sandbox disabled`. The `workspace`
+    # profile uses bubblewrap on Linux. The reviewer image's
     # no-write posture is preserved by the token layer alone (Contents:read
     # reviewer App token — see docs/design/reviewer-container.md decision 3
     # and docs/design/grok-build-cli.md Decision 3).
@@ -256,8 +254,7 @@ case "$AGENT_PROVIDER" in
     xai)
         : "${XAI_API_KEY:?XAI_API_KEY is required}"
         # The Grok Build CLI reads XAI_API_KEY from the process environment
-        # directly (verified at implementation time via `grok models` at v1.0.13:
-        # the CLI prints "You are using XAI_API_KEY." when this variable is set).
+        # directly (the v1.0.122 authentication error identifies XAI_API_KEY).
         # No login sub-command is needed — shape (a) from Decision 4 of
         # docs/design/grok-build-cli.md.
         command -v grok >/dev/null 2>&1 || {
