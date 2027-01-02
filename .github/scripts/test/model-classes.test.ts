@@ -235,7 +235,7 @@ describe("model-classes: getClass accessor", () => {
   it("returns the class for a known model", () => {
     expect(getClass("sonnet")).toBe("sonnet");
     expect(getClass("gpt-5.6-sol")).toBe("opus");
-    expect(getClass("grok-build-0.1")).toBe("haiku");
+    expect(getClass("grok-build-0.1")).toBeUndefined();
   });
 
   it("returns undefined for an unknown model", () => {

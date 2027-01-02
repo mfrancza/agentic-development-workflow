@@ -210,10 +210,6 @@ locals {
       color       = "1d76db"
       description = "Run agents on this issue with xAI grok-4.6 via Grok Build CLI (overrides DEFAULT_MODEL)."
     }
-    "model:grok-build-0.1" = {
-      color       = "1d76db"
-      description = "Run agents on this issue with xAI grok-build-0.1 via Grok Build CLI (overrides DEFAULT_MODEL)."
-    }
     "model:grok-4.7" = {
       color       = "1d76db"
       description = "Run agents on this issue with xAI grok-4.7 via Grok Build CLI (overrides DEFAULT_MODEL)."

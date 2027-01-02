@@ -37,7 +37,7 @@ capability across vendors. This supersedes the Anthropic-only scope of
    `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`), not a `gpt-*` prefix rule; xAI uses an
    explicit allowlist of `grok-*` model IDs (`grok-4.20-0309-non-reasoning`,
    `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.3`, `grok-4.5`, `grok-4.6`,
-   `grok-build-0.1`, `grok-4.7`) — and selects
+   `grok-4.7`) — and selects
    from that vendor's Task-Class Matrix column. The groomer emits **no** `model:*` label when the
    task's capability class matches the anchor model's class under the Cross-Vendor Class Table —
    the downstream workflow then falls through to the configured default, honoring `DEFAULT_MODEL`
@@ -106,13 +106,14 @@ better outcomes justify the premium rather than selecting it for every `plan` is
 
 ### xAI (Grok) models (grooming and manual selection)
 
+The xAI haiku class is empty. For mechanical tasks, use the sonnet-class `grok-4.3` when an xAI label is needed; pairing skips the empty class and follows its configured fallback chain.
+
 The [September audit, PR #546](https://github.com/mfrancza/agentic-development-workflow/pull/546)
 confirmed the repository's Grok Build CLI inventory. Refer to Terraform for the exact label set
 and the [Dockerfiles](../docker/Dockerfile) ([reviewer](../docker/reviewer/Dockerfile)) for the CLI pin.
 The CLI default and the vendor's recommended model are not necessarily the same.
-[xAI currently recommends Grok 4.6 for coding and general text work][xai-models].
+[xAI currently recommends Grok 4.7 for coding and general text work][xai-models].
 
-- `model:grok-build-0.1`: build-focused, bounded coding experiments at a low output rate.
 - `model:grok-4.3` or `model:grok-4.20-0309-non-reasoning`: lower-cost routine implementation candidates.
 - `model:grok-4.20-0309-reasoning`: a reasoning-enabled candidate for diagnosis and design.
 - `model:grok-4.20-multi-agent-0309`: an operator experiment for decomposition-heavy work;
@@ -137,7 +138,7 @@ resolver treats as equivalent for pairing purposes).
 
 | Class | Anthropic | OpenAI | xAI |
 |---|---|---|---|
-| `haiku` | `haiku`, `claude-haiku-4-5`, `claude-haiku-5-5` | `gpt-5.6-luna`, `gpt-6-luna` | `grok-build-0.1` |
+| `haiku` | `haiku`, `claude-haiku-4-5`, `claude-haiku-5-5` | `gpt-5.6-luna`, `gpt-6-luna` | None |
 | `sonnet` | `sonnet`, `claude-sonnet-5-5`, `claude-sonnet-5-6` | `gpt-5.6-terra`, `gpt-6.1-terra` | `grok-4.3`, `grok-4.20-0309-non-reasoning`, `grok-4.5` |
 | `opus` | `opus`, `claude-opus-5-5`, `claude-opus-5-6`, `claude-fable-5-1`, `claude-fable-5-2` | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-sol` | `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.6`, `grok-4.7` |
 
@@ -193,7 +194,6 @@ The cached-input column is informational and is **not** used in the uncached cos
 | Model label | Input $/1M | Cached input $/1M | Output $/1M | Cost per normalized task |
 |---|---|---|---|---|
 | `model:gpt-5.6-luna` | $0.20 | $0.02 | $1.20 | $0.0100 |
-| `model:grok-build-0.1` | $1.00 | $0.20 | $2.00 | $0.0300 |
 | `model:grok-4.3` | $1.25 | $0.20 | $2.50 | $0.0375 |
 | `model:grok-4.20-0309-non-reasoning` | $1.25 | $0.20 | $2.50 | $0.0375 |
 | `model:grok-4.20-0309-reasoning` | $1.25 | $0.20 | $2.50 | $0.0375 |
@@ -260,7 +260,7 @@ change are not automatically mechanical work.
 
 | Task class | Anthropic | OpenAI | xAI (Grok) | Selection boundary |
 |---|---|---|---|---|
-| `do` — mechanical; typo, single value, small doc correction | `model:haiku` ($0.0045) | `model:gpt-5.6-luna`, `model:gpt-6-luna` | `model:grok-build-0.1` | No research, ambiguity, or design decisions; otherwise use a scoped-work model. |
+| `do` — mechanical; typo, single value, small doc correction | `model:haiku` ($0.0045) | `model:gpt-5.6-luna`, `model:gpt-6-luna` | `model:grok-4.3` (sonnet class) | No research, ambiguity, or design decisions; otherwise use a scoped-work model. |
 | `bug` — scoped diagnosis and fix | `model:sonnet` ($0.0900) | `model:gpt-5.6-terra`, `model:gpt-6.1-terra` | `model:grok-4.3` | A small diff alone does not make diagnosis trivial. |
 | `enhancement` / `do` — typical scoped implementation | `model:sonnet` ($0.0900) | `model:gpt-5.6-terra`, `model:gpt-6.1-terra` | `model:grok-4.6`, `model:grok-4.20-0309-non-reasoning` | Clear requirements and a bounded implementation path. |
 | `dependency upgrade` | `model:sonnet` ($0.0900) | `model:gpt-5.6-terra`, `model:gpt-6.1-terra` | `model:grok-4.5` | Escalate breaking migrations with architectural trade-offs to a design-capable model. |
@@ -269,7 +269,7 @@ change are not automatically mechanical work.
 | Cross-cutting refactor or under-specified bug / enhancement | `model:opus` ($0.1800) | `model:gpt-5.6-sol`, `model:gpt-6.1-sol` | `model:grok-4.6`, `model:grok-4.7` | Multiple interacting components or unresolved trade-offs. |
 | New agent type or decomposition-heavy design | `model:opus` ($0.1800) | `model:gpt-5.6-sol`, `model:gpt-6.1-sol` | `model:grok-4.20-multi-agent-0309` | Model selection does not change workflow topology or permissions. |
 | Hardest long-horizon implementation or system design | `model:opus` ($0.1800) | `model:gpt-6-astra`, `model:gpt-5.6-sol`, `model:gpt-6.1-sol` | `model:grok-4.6`, `model:grok-4.7` | Evaluate Astra as a premium escalation, not an automatic default. |
-| Code review — targeted mechanical check | `model:haiku` ($0.0045) | `model:gpt-5.6-luna`, `model:gpt-6-luna` | `model:grok-build-0.1` | Small, isolated change with no security or cross-component implications. |
+| Code review — targeted mechanical check | `model:haiku` ($0.0045) | `model:gpt-5.6-luna`, `model:gpt-6-luna` | `model:grok-4.3` (sonnet class) | Small, isolated change with no security or cross-component implications. |
 | Code review — standard multi-file PR | `model:sonnet` ($0.0900) | `model:gpt-5.6-terra`, `model:gpt-6.1-terra` | `model:grok-4.6`, `model:grok-4.7` | Correctness, tests, and repository conventions. |
 | Code review — architectural / security-sensitive | `model:opus` ($0.1800) | `model:gpt-5.6-sol`, `model:gpt-6-astra`, `model:gpt-6.1-sol` | `model:grok-4.6`, `model:grok-4.7` | Human review remains necessary where required; model capability is not authorization. |
 | Design — bounded feature specification without `plan` | `model:sonnet` ($0.0900) | `model:gpt-5.6-terra`, `model:gpt-6.1-terra` | `model:grok-4.6`, `model:grok-4.7` | If classified `plan`, use the `plan` row instead. |
@@ -399,9 +399,9 @@ on the PR too: an issue's review override alone is not read by the reviewer work
 [openai-pricing]: https://developers.openai.com/api/docs/pricing
 [openai-sol]: https://developers.openai.com/api/docs/models/gpt-5.6-sol
 [openai-astra]: https://developers.openai.com/api/docs/models/gpt-6-astra
-[xai-models]: https://docs.x.ai/developers/models
-[xai-pricing]: https://docs.x.ai/developers/pricing
-[xai-batch]: https://docs.x.ai/developers/advanced-api-usage/batch-api
+[xai-models]: https://docs.grok.com/developers/models
+[xai-pricing]: https://docs.grok.com/developers/pricing
+[xai-batch]: https://docs.grok.com/developers/advanced-api-usage/batch-api
 
 ---
 
