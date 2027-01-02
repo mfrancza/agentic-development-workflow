@@ -77,7 +77,7 @@ jobs:
           set -euo pipefail
           echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${_ACTOR}" --password-stdin
 
-      - name: Build and push developer image
+      - name: Build developer image
         env:
           _FULL_TAG: ${{ steps.tag.outputs.full }}
           _MAJOR_TAG: ${{ steps.tag.outputs.major }}
@@ -88,10 +88,8 @@ jobs:
           docker build ./docker \
             -t "${DEVELOPER_BASE}:${_FULL_TAG}" \
             -t "${DEVELOPER_BASE}:${_MAJOR_TAG}"
-          docker push "${DEVELOPER_BASE}:${_FULL_TAG}"
-          docker push "${DEVELOPER_BASE}:${_MAJOR_TAG}"
 
-      - name: Build and push reviewer image
+      - name: Build reviewer image
         env:
           _FULL_TAG: ${{ steps.tag.outputs.full }}
           _MAJOR_TAG: ${{ steps.tag.outputs.major }}
@@ -102,5 +100,35 @@ jobs:
           docker build ./docker/reviewer \
             -t "${REVIEWER_BASE}:${_FULL_TAG}" \
             -t "${REVIEWER_BASE}:${_MAJOR_TAG}"
-          docker push "${REVIEWER_BASE}:${_FULL_TAG}"
-          docker push "${REVIEWER_BASE}:${_MAJOR_TAG}"
+
+      - name: Verify image contracts before publishing
+        env:
+          _FULL_TAG: ${{ steps.tag.outputs.full }}
+          _REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for kind in developer reviewer; do
+            image="ghcr.io/${_REPO}/${kind}:${_FULL_TAG}"
+            ACTION_PATH="$PWD/.github/actions/run-agent" IMAGE_KIND="$kind" EFFECTIVE_IMAGE="$image" bash .github/actions/run-agent/check-image.sh
+            container=$(docker create "$image")
+            temp_dir=$(mktemp -d)
+            trap 'docker rm -f "$container" >/dev/null 2>&1 || true; rm -rf "$temp_dir"' EXIT
+            docker cp "$container:/opt/agent/contract/." "$temp_dir/"
+            cmp .github/actions/run-agent/contract-version "$temp_dir/version"
+            [[ "$(cat "$temp_dir/kind")" == "$kind" ]]
+            docker rm "$container" >/dev/null
+            rm -rf "$temp_dir"
+            trap - EXIT
+          done
+
+      - name: Publish verified images
+        env:
+          _FULL_TAG: ${{ steps.tag.outputs.full }}
+          _MAJOR_TAG: ${{ steps.tag.outputs.major }}
+          _REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for kind in developer reviewer; do
+            docker push "ghcr.io/${_REPO}/${kind}:${_FULL_TAG}"
+            docker push "ghcr.io/${_REPO}/${kind}:${_MAJOR_TAG}"
+          done

@@ -771,6 +771,7 @@ jobs:
       helpers-ref: vX.Y.Z
       sender-login: ${{ github.event.sender.login }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -843,6 +844,7 @@ jobs:
       helpers-ref: vX.Y.Z
       sender-login: ${{ github.event.sender.login }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -862,6 +864,7 @@ jobs:
       sender-login: ${{ github.event.sender.login }}
       pr-merged: ${{ github.event.pull_request.merged }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -923,6 +926,7 @@ jobs:
       helpers-ref: vX.Y.Z
       sender-login: ${{ github.event.sender.login }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -997,6 +1001,7 @@ jobs:
       sender-login: ${{ github.event.sender.login }}
       event-action: ${{ github.event.action }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       REVIEWER_APP_ID: ${{ secrets.REVIEWER_APP_ID }}
       REVIEWER_APP_PRIVATE_KEY: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1078,6 +1083,7 @@ jobs:
       image: ghcr.io/mfrancza/agentic-development-workflow/developer:vX.Y.Z
       helpers-ref: vX.Y.Z
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1161,6 +1167,7 @@ jobs:
       image: ghcr.io/mfrancza/agentic-development-workflow/developer:vX.Y.Z
       helpers-ref: vX.Y.Z
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1238,6 +1245,7 @@ jobs:
       image: ghcr.io/mfrancza/agentic-development-workflow/developer:vX.Y.Z
       helpers-ref: vX.Y.Z
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1303,6 +1311,7 @@ jobs:
       image: ghcr.io/mfrancza/agentic-development-workflow/developer:vX.Y.Z
       helpers-ref: vX.Y.Z
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1372,6 +1381,7 @@ jobs:
       image: ghcr.io/mfrancza/agentic-development-workflow/developer:vX.Y.Z
       helpers-ref: vX.Y.Z
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }} # optional; only for private pulls
       DEVELOPER_APP_ID: ${{ secrets.DEVELOPER_APP_ID }}
       DEVELOPER_APP_PRIVATE_KEY: ${{ secrets.DEVELOPER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -2741,3 +2751,44 @@ before allowing its PR plan event.
 See [docs/design/reusable-workflow-helper-resolution.md](design/reusable-workflow-helper-resolution.md)
 Decision 6 for the rationale. This restriction may be revisited in a future
 release if external demand emerges.
+
+### Derived images and private pulls
+
+Pin the reusable workflow, `helpers-ref`, and image to compatible releases. Images
+predating the explicit contract lack metadata and cannot run with this workflow;
+keep the old workflow/image pins until a compatible image is built, then migrate
+them together. The launcher checks image labels before starting a credentialed
+container, and each entrypoint checks its baked contract files and rejects root.
+These declarations detect compatibility drift, not malicious image changes: a
+caller-owned image is trusted code. A full replacement must implement the same
+contract and checks.
+
+Build a derived image ahead of time, pinning a published base by release or digest:
+
+```dockerfile
+FROM ghcr.io/mfrancza/agentic-development-workflow/developer@sha256:<digest>
+USER root
+# Install tools or certificates here; never bake credentials into layers.
+USER agent
+```
+
+Use the reviewer base for reviewer workflows. Preserve the base entrypoint,
+prompts, home and work layout. The same non-root requirement applies to direct
+local runs; pass `AGENT_EXPECTED_CONTRACT_VERSION=1` and
+`AGENT_EXPECTED_IMAGE_KIND=developer` (or `reviewer`) to the container.
+
+For a private image, pass `registry-server` (host[:port]), `registry-username`,
+and the `AGENT_REGISTRY_PASSWORD` secret together to the reusable workflow.
+The image must explicitly name that same registry. Authentication is optional,
+pull-only, and stored in an isolated temporary Docker configuration that is
+removed after the pull; it is never sent into the container. Anonymous pulls and
+source builds need no registry inputs. Do not use the agent GitHub token for this
+credential. Provisioning and enabling credentials require separate approval.
+
+The checked-in contract version is in `.github/actions/run-agent/contract-version`;
+the two Docker build contexts contain corresponding version and kind files and
+labels. Increment the version for incompatible environment, prompt, setup,
+logging, or publication contracts, and update both images and the launcher
+in the same change. Release builds verify both image labels and baked files
+against the launcher before either image is pushed. Align caller pins and cut the
+reviewer worker's new self-pin release promptly when its interface changes.

@@ -21,6 +21,22 @@ inputs:
       directly. Leave empty (default) to build from build-context instead.
     required: false
     default: ''
+  registry-server:
+    description: 'Registry host[:port] for optional private image pulls'
+    required: false
+    default: ''
+  registry-username:
+    description: 'Username for optional private image pulls'
+    required: false
+    default: ''
+  registry-password:
+    description: 'Password for optional private image pulls; remains on the runner'
+    required: false
+    default: ''
+  image-kind:
+    description: 'Expected image kind: developer or reviewer'
+    required: false
+    default: developer
   build-context:
     description: >
       Docker build context directory. Ignored when image is set. When empty
@@ -121,14 +137,15 @@ inputs:
 runs:
   using: composite
   steps:
-    # Pull mode: an external image reference was supplied — skip the build and
-    # pull the pre-built image from the registry instead.
     - name: Pull agent image
-      if: ${{ inputs.image != '' }}
       shell: bash
       env:
-        _IMAGE: ${{ inputs.image }}
-      run: docker pull "${_IMAGE}"
+        IMAGE: ${{ inputs.image }}
+        REGISTRY_SERVER: ${{ inputs.registry-server }}
+        REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/pull-image.sh"
 
     # Build mode: no pre-built image — build from the local source tree.
     - name: Build agent image
@@ -149,6 +166,14 @@ runs:
           ctx="$(cd "${_ACTION_PATH}/../../.." && pwd)/docker"
         fi
         docker build -t "${_IMAGE_TAG}" "${ctx}"
+
+    - name: Validate image contract
+      shell: bash
+      env:
+        EFFECTIVE_IMAGE: ${{ inputs.image || inputs.image-tag }}
+        IMAGE_KIND: ${{ inputs.image-kind }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "$ACTION_PATH/check-image.sh"
 
     - name: Run agent
       shell: bash
@@ -171,8 +196,12 @@ runs:
         _RESOLVE_THREADS_FILE: ${{ inputs.resolve-threads-file }}
         _LOGS_DIR: ${{ inputs.logs-dir }}
         _IMAGE_TAG: ${{ inputs.image-tag }}
+        _ACTION_PATH: ${{ github.action_path }}
+        AGENT_EXPECTED_IMAGE_KIND: ${{ inputs.image-kind }}
       run: |
         set -euo pipefail
+        AGENT_EXPECTED_CONTRACT_VERSION="$(cat "${_ACTION_PATH}/contract-version")"
+        export AGENT_EXPECTED_CONTRACT_VERSION
 
         # Determine effective image: use the pre-built image when supplied (pull
         # mode), otherwise use the locally-built tag (build mode).
@@ -242,6 +271,8 @@ runs:
           "${_key_env[@]}" \
           -e GITHUB_REPO \
           -e AGENT_MODEL \
+          -e AGENT_EXPECTED_CONTRACT_VERSION \
+          -e AGENT_EXPECTED_IMAGE_KIND \
           "${_opt_env[@]}" \
           "${_vol_args[@]}" \
           "${_EFFECTIVE_IMAGE}"

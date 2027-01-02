@@ -566,3 +566,6 @@ When in doubt, err on the side of updating the docs — a stale AGENTS.md is wor
 - **One fact per line.** Keep list items self-contained; do not reflow neighboring lines when editing one item.
 - **Add at a stable position.** When list order carries no meaning, append or keep the list alphabetized instead of inserting mid-list.
 - **Search for an existing entry before adding one.** Parallel PRs have produced duplicate bullets for the same label; extend the existing entry instead of adding a twin.
+
+The image compatibility contract and private pull interface are documented in
+[the adoption guide](docs/adopting.md#derived-images-and-private-pulls).

@@ -16,6 +16,8 @@ name: agent-groom (reusable)
 on:
   workflow_call:
     inputs:
+      registry-server: { required: false, type: string, default: '' }
+      registry-username: { required: false, type: string, default: '' }
       issue-number:
         description: 'Issue number to groom'
         required: true
@@ -54,6 +56,7 @@ on:
         required: true
         type: string
     secrets:
+      AGENT_REGISTRY_PASSWORD: { required: false }
       DEVELOPER_APP_ID:
         required: true
       DEVELOPER_APP_PRIVATE_KEY:
@@ -283,6 +286,9 @@ jobs:
           GROOM_DESIGN_ANCHOR_MODEL: ${{ vars.DESIGN_DEFAULT_MODEL || vars.DEFAULT_MODEL }}
         with:
           image: ${{ inputs.image }}
+          registry-server: ${{ inputs.registry-server }}
+          registry-username: ${{ inputs.registry-username }}
+          registry-password: ${{ secrets.AGENT_REGISTRY_PASSWORD }}
           gh-token: ${{ steps.setup.outputs.token }}
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
