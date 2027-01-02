@@ -1,5 +1,9 @@
 FROM node:22-bookworm
 
+LABEL org.agentic-workflow.contract-version="1" \
+      org.agentic-workflow.image-kind="developer"
+COPY contract/ /opt/agent/contract/
+
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \

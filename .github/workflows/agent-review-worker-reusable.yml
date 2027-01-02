@@ -31,6 +31,8 @@ name: agent-review worker (reusable)
 on:
   workflow_call:
     inputs:
+      registry-server: { required: false, type: string, default: '' }
+      registry-username: { required: false, type: string, default: '' }
       pr-number:
         description: 'Pull request number to review'
         required: true
@@ -69,6 +71,7 @@ on:
         required: true
         type: string
     secrets:
+      AGENT_REGISTRY_PASSWORD: { required: false }
       REVIEWER_APP_ID:
         required: true
       REVIEWER_APP_PRIVATE_KEY:
@@ -339,6 +342,10 @@ jobs:
         uses: ./_agentic-workflow/.github/actions/run-agent
         with:
           image: ${{ inputs.image }}
+          registry-server: ${{ inputs.registry-server }}
+          registry-username: ${{ inputs.registry-username }}
+          registry-password: ${{ secrets.AGENT_REGISTRY_PASSWORD }}
+          image-kind: reviewer
           build-context: _agentic-workflow/docker/reviewer
           image-tag: agent-reviewer:ci
           gh-token: ${{ steps.setup.outputs.token }}

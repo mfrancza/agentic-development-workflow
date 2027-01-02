@@ -1,6 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
+# Fail before any checkout or model execution, including direct local runs.
+if [[ "$(id -u)" == 0 ]]; then
+    echo "ERROR: Agent images must run as a non-root user; rebuild with USER agent." >&2
+    exit 1
+fi
+if [[ ! -r /opt/agent/contract/version || ! -r /opt/agent/contract/kind ]] ||
+   [[ -z "${AGENT_EXPECTED_CONTRACT_VERSION:-}" || "${AGENT_EXPECTED_IMAGE_KIND:-}" != "reviewer" ]] ||
+   [[ "$(cat /opt/agent/contract/version)" != "$AGENT_EXPECTED_CONTRACT_VERSION" || "$(cat /opt/agent/contract/kind)" != "$AGENT_EXPECTED_IMAGE_KIND" ]]; then
+    echo "ERROR: Image contract is missing or mismatched; use a matching workflow and rebuild the reviewer image." >&2
+    exit 1
+fi
+
 # =============================================================================
 # Reviewer Agent Entrypoint
 #

@@ -407,6 +407,8 @@ docker run --rm \
   -e ANTHROPIC_API_KEY \
   -e GH_TOKEN \
   -e GITHUB_REPO="owner/repo" \
+  -e AGENT_EXPECTED_CONTRACT_VERSION=1 \
+  -e AGENT_EXPECTED_IMAGE_KIND=developer \
   -e AGENT_ACTION="implement" \
   -e GITHUB_ISSUE_NUMBER="1" \
   -e AGENT_MODEL="sonnet" \
@@ -442,6 +444,8 @@ docker run --rm \
   -e GH_TOKEN \
   -e GITHUB_REPO="owner/repo" \
   -e GITHUB_PR_NUMBER="42" \
+  -e AGENT_EXPECTED_CONTRACT_VERSION=1 \
+  -e AGENT_EXPECTED_IMAGE_KIND=reviewer \
   agent-reviewer
 ```
 
@@ -552,3 +556,6 @@ The following security settings are active on this repository. See [AGENTS.md](A
 ## Public-flip runbook
 
 The step-by-step procedure for flipping the repository from private to public — including pre-flip gate checks, staged Terraform applies, fork-PR approval policy, interaction-limit setup, and post-flip verification — is documented in [`docs/design/public-visibility-flip.md`](docs/design/public-visibility-flip.md#flip-day-runbook).
+
+For derived agent images, compatibility and private registry pulls, see the
+[adoption guide](docs/adopting.md#derived-images-and-private-pulls).

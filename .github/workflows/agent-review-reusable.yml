@@ -5,6 +5,8 @@ name: agent-review (reusable)
 on:
   workflow_call:
     inputs:
+      registry-server: { required: false, type: string, default: '' }
+      registry-username: { required: false, type: string, default: '' }
       pr-number: { required: true, type: number }
       image: { required: false, type: string, default: '' }
       reviewer-models: { required: false, type: string, default: '' }
@@ -19,6 +21,7 @@ on:
         required: true
         type: string
     secrets:
+      AGENT_REGISTRY_PASSWORD: { required: false }
       REVIEWER_APP_ID: { required: true }
       REVIEWER_APP_PRIVATE_KEY: { required: true }
       ANTHROPIC_API_KEY: { required: false }
@@ -143,14 +146,17 @@ jobs:
     # from the branch's current worker version. Bump the pin before merging
     # any worker contract change. See README "Releasing".
     # release-self-pin: agent-review-worker-reusable.yml  # rewritten at release by .github/actions/rewrite-self-ref-pins
-    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-worker-reusable.yml@v0.3.0
+    uses: mfrancza/agentic-development-workflow/.github/workflows/agent-review-worker-reusable.yml@v0.6.0
     with:
       pr-number: ${{ inputs.pr-number }}
       image: ${{ inputs.image }}
+      registry-server: ${{ inputs.registry-server }}
+      registry-username: ${{ inputs.registry-username }}
       reviewer-models: ${{ inputs.reviewer-models }}
       logs-retention-days: ${{ inputs.logs-retention-days }}
       helpers-ref: ${{ inputs.helpers-ref }}
     secrets:
+      AGENT_REGISTRY_PASSWORD: ${{ secrets.AGENT_REGISTRY_PASSWORD }}
       REVIEWER_APP_ID: ${{ secrets.REVIEWER_APP_ID }}
       REVIEWER_APP_PRIVATE_KEY: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

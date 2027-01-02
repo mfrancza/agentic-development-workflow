@@ -87,5 +87,7 @@ docker run --rm \
   --env-file ~/.reviewer-env \
   -e GITHUB_REPO="owner/repo" \
   -e GITHUB_PR_NUMBER="42" \
+  -e AGENT_EXPECTED_CONTRACT_VERSION=1 \
+  -e AGENT_EXPECTED_IMAGE_KIND=reviewer \
   agent-reviewer
 ```
