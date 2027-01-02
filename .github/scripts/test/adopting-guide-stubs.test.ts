@@ -285,7 +285,9 @@ describe("docs/adopting.md caller stubs match their reusable workflow contracts"
       });
 
       it("names every secret the reusable declares", () => {
-        const missing = contract.secrets.filter((k) => !stub.secretKeys.includes(k));
+        // AGENT_EXTRA_ENV is opt-in per stub and documented separately.
+        expect(stub.secretKeys).not.toContain("AGENT_EXTRA_ENV");
+        const missing = contract.secrets.filter((k) => k !== "AGENT_EXTRA_ENV" && !stub.secretKeys.includes(k));
         expect(missing, "declared secrets missing from the guide stub").toEqual([]);
       });
 

@@ -41,6 +41,13 @@ on:
         required: false
         type: number
         default: 30
+      extra-env:
+        description: >
+          Optional public NAME=value lines added to the agent container's
+          environment. Never put credentials here; use AGENT_EXTRA_ENV.
+        required: false
+        type: string
+        default: ''
       helpers-ref:
         description: >
           Git ref (tag, branch, or full commit SHA) of
@@ -68,6 +75,9 @@ on:
       OPENAI_API_KEY:
         required: false
       XAI_API_KEY:
+        required: false
+      AGENT_EXTRA_ENV:
+        description: Optional secret NAME=value lines added to the agent container's environment.
         required: false
       ALLOWLIST_RESOLVER_APP_ID: { required: false }
       ALLOWLIST_RESOLVER_APP_PRIVATE_KEY: { required: false }
@@ -282,6 +292,8 @@ jobs:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           xai-api-key: ${{ secrets.XAI_API_KEY }}
+          extra-env: ${{ inputs.extra-env }}
+          extra-secret-env: ${{ secrets.AGENT_EXTRA_ENV }}
           repo: ${{ github.repository }}
           agent-action: groom
           issue-number: ${{ inputs.issue-number }}

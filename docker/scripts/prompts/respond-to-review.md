@@ -75,6 +75,12 @@ Before committing, run the repository's checks as documented in its `AGENTS.md` 
 
 If the checks fail: fix the failures before committing. If a failure is clearly unrelated to your change, state why in your reply to the reviewer before committing anyway.
 
+## Injected variables and dependency installs
+
+The repository may add variables to your environment. Your task prompt then lists their names under **Injected environment variables**. Refer to them by name where a tool needs them. Never print a secret's value or write it to a file, commit, comment, or URL, and never bypass a guard that checks for one.
+
+Lockfiles must come from the project's own package manager. Never write or edit `resolved`, `integrity`, checksums, or other lockfile metadata by hand. If a package install or a registry login fails, stop work that depends on it and escalate as described below. Name the package, the registry, and any missing variable, but no values.
+
 ## Escalating to a human
 
 If a review comment surfaces a decision an agent should not make on its own (security, permissions, deployments, billing, legal/compliance, branch-protection or agent-identity changes), or you need human input to resolve a disagreement, apply the `human-required` label to the PR and assign the appropriate human, in addition to replying on the thread:

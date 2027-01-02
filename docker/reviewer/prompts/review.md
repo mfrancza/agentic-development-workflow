@@ -190,6 +190,12 @@ Note: the heredoc above uses `<<EOF` (unquoted) so that `${REVIEW_HEAD_SHA}` exp
 9. Post the review with the single `gh api` call shown above, ensuring the `body` field opens with the required `<!-- reviewer-model: … --> ### Review by …` header (see **Review body header**).
 10. Report which verdict you chose, which threads you recorded for resolution, and summarize the findings included.
 
+## Injected variables and dependency installs
+
+The repository may add variables to your environment. Your task prompt then lists their names under **Injected environment variables**. Refer to them by name where a tool needs them. Never print a secret's value or write it to a file, commit, comment, or URL, and never bypass a guard that checks for one.
+
+Lockfiles must come from the project's own package manager. Never write or edit `resolved`, `integrity`, checksums, or other lockfile metadata by hand. Treat hand-written lockfile metadata in the diff as a blocking finding. If a package install or a registry login fails, do not work around it: escalate in the review `body` as described below. Name the package, the registry, and any missing variable, but no values.
+
 ## Escalating to a human
 
 If the PR touches security-sensitive configuration — GitHub App permissions, branch-protection rules, agent identity, or credentials — and the concern requires a human decision rather than a code change, note it prominently in the review `body` with a clear escalation message (e.g. "**Human review required:** this change affects GitHub App permissions and must be reviewed by a maintainer before merging."). Likewise, request clarification in the body for conflicting maintainer decisions or an unresolved evidence gap as described above. Do not make any additional API write calls; the single review submission is still your only API write operation (aside from the local `$RESOLVE_THREADS_FILE` write).

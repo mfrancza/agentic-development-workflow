@@ -26,6 +26,7 @@ SCRIPTS_DIR="/opt/agent"
 WORK_DIR="/home/agent/work"
 
 source "${SCRIPTS_DIR}/lib/secret-redaction.sh"
+source "${SCRIPTS_DIR}/lib/extra-env.sh"
 
 # -----------------------------------------------------------------------------
 # Helpers
@@ -144,6 +145,9 @@ run_agent() {
     local prompt_file="$1"
     local user_prompt_file="$2"
 
+    # The same injected-variable section for every provider; empty without extras.
+    printf '%s' "${_EXTRA_ENV_CONTEXT:-}" >> "$user_prompt_file"
+
     case "$AGENT_PROVIDER" in
         anthropic)
             run_anthropic "$prompt_file" "$user_prompt_file"
@@ -166,8 +170,9 @@ run_agent() {
 # Installed before the preamble so env-validation errors are captured too.
 # -----------------------------------------------------------------------------
 
-# Snapshot secret values first: nothing that runs later can change what the
-# redaction passes look for.
+# Reject invalid injected names and unset omitted ones, then snapshot secret
+# values: nothing that runs later can change what the redaction passes look for.
+extra_env_init
 secret_redaction_init
 
 mkdir -p /home/agent/logs

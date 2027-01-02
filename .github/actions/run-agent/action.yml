@@ -50,6 +50,20 @@ inputs:
   xai-api-key:
     description: 'xAI API key injected as XAI_API_KEY (only when the model routes to xAI)'
     required: true
+  extra-env:
+    description: >
+      Optional public variables for the container, one NAME=value record per
+      line. An empty value leaves the variable unset. Not for credentials.
+      The format and reserved names are defined in
+      docker/scripts/lib/extra-env.mjs.
+    required: false
+    default: ''
+  extra-secret-env:
+    description: >
+      Optional secret variables in the same format as extra-env. Each value is
+      masked, redacted from logs, and checked by the outgoing secret guard.
+    required: false
+    default: ''
   repo:
     description: 'GitHub repository (owner/name) injected as GITHUB_REPO'
     required: true
@@ -181,9 +195,10 @@ runs:
         _OUTPUT_MOUNT: ${{ inputs.output-mount }}
         _RESOLVE_THREADS_FILE: ${{ inputs.resolve-threads-file }}
         _ACTION_PATH: ${{ github.action_path }}
-        # JSON array of additional secret variable names to track. No input
-        # feeds this yet, so it is pinned empty to ignore any ambient value.
-        _INJECTED_SECRET_NAMES: ''
+        # Read and removed from the environment by the launcher, which alone
+        # parses them. Never expand either in the script below.
+        _EXTRA_ENV: ${{ inputs.extra-env }}
+        _EXTRA_SECRET_ENV: ${{ inputs.extra-secret-env }}
         _IMAGE_TAG: ${{ inputs.image-tag }}
       run: |
         set -euo pipefail

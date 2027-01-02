@@ -43,7 +43,7 @@ if (args[0] === "rm") {
   try { process.kill(-Number(fs.readFileSync(pidFile, "utf8")), "SIGKILL"); } catch {}
   process.exit(0);
 }
-const env = { PATH: process.env.PATH, HOME: state + "/home", FAKE_STATE: state, FAKE_MODE: process.env.FAKE_MODE };
+const env = { ...JSON.parse(process.env.FAKE_IMAGE_ENV || "{}"), PATH: process.env.PATH, HOME: state + "/home", FAKE_STATE: state, FAKE_MODE: process.env.FAKE_MODE };
 for (let i = 1; i < args.length; i++) {
   if (args[i] === "-e") {
     const [name, ...value] = args[++i].split("=");
@@ -75,6 +75,8 @@ if (cli === "codex" && process.argv[2] === "login") {
   write(".codex/auth.json", fs.readFileSync(0, "utf8"));
   process.exit(0);
 }
+fs.writeFileSync(process.env.FAKE_STATE + "/model-env.json", JSON.stringify(process.env));
+fs.writeFileSync(process.env.FAKE_STATE + "/model-input", process.argv.slice(2).join("\\n") + fs.readFileSync(0, "utf8"));
 const names = ${JSON.stringify(Object.keys(SECRETS))}.filter((n) => process.env[n]);
 const values = names.map((n) => process.env[n]);
 const line = JSON.stringify({ output: values.join(" "), nested: JSON.stringify(values) }) + "\\n";
@@ -129,15 +131,16 @@ function setup(image: Image, model: string, key: string, mode: string, extraEnv:
   writeFileSync(join(state, "prompt"), "review this");
   writeFileSync(join(state, "output"), "");
   const args = [
-    launcher, "-e", "GH_TOKEN", "-e", key, "-e", "PACKAGE_TOKEN", "-e", "GITHUB_REPO=acme/widgets",
+    launcher, "-e", "GH_TOKEN", "-e", key, "-e", "GITHUB_REPO=acme/widgets",
     "-e", "GITHUB_PR_NUMBER=1", "-e", "AGENT_ACTION=implement", "-e", `AGENT_MODEL=${model}`, "image:tag",
   ];
   const env = {
     ...SECRETS,
+    PACKAGE_TOKEN: "ambient-runner-value", // must never be used
     PATH: `${join(state, "bin")}:${process.env.PATH}`,
     RUNNER_TEMP: join(state, "temp"),
     GITHUB_OUTPUT: join(state, "output"),
-    _INJECTED_SECRET_NAMES: '["PACKAGE_TOKEN"]',
+    _EXTRA_SECRET_ENV: `PACKAGE_TOKEN=${SECRETS.PACKAGE_TOKEN}\n`,
     FAKE_STATE: state,
     FAKE_MODE: mode,
     ...extraEnv,
@@ -195,6 +198,38 @@ for (const image of ["developer", "reviewer"] as const) {
       expect(result.temp).toEqual([result.outputs["logs-dir"].split("/").at(-1)]);
     });
 
+    it.each(PROVIDERS)("%s: delivers the bundles to the model by name", (model, key) => {
+      const result = run(image, model, key, "ok", {
+        _EXTRA_ENV: "PROJECT_MODE=a=b $(id) 'c' # d\r\nPROJECT_UNSET=\r\n",
+        _EXTRA_SECRET_ENV: `PACKAGE_TOKEN=${SECRETS.PACKAGE_TOKEN}\nMISSING_TOKEN=\n`,
+        PROJECT_UNSET: "ambient", MISSING_TOKEN: "ambient", PROJECT_AMBIENT: "ambient",
+        FAKE_IMAGE_ENV: JSON.stringify({ PROJECT_UNSET: "image", MISSING_TOKEN: "image", PROJECT_IMAGE: "image" }),
+      });
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      const env = JSON.parse(readFileSync(join(result.state, "model-env.json"), "utf8"));
+      expect(env).toMatchObject({
+        PROJECT_MODE: "a=b $(id) 'c' # d", PACKAGE_TOKEN: SECRETS.PACKAGE_TOKEN, PROJECT_IMAGE: "image",
+      });
+      for (const name of ["PROJECT_UNSET", "MISSING_TOKEN", "PROJECT_AMBIENT", "_EXTRA_ENV", "_EXTRA_SECRET_ENV", "_EXTRA_ENV_CONTEXT"]) {
+        expect(env, name).not.toHaveProperty(name);
+      }
+      const input = readFileSync(join(result.state, "model-input"), "utf8");
+      expect(input).toContain("- Secret: `PACKAGE_TOKEN`\n- Public: `PROJECT_MODE`\n");
+      expect(input).not.toContain("MISSING_TOKEN");
+      expectClean(input);
+      const argv = readFileSync(join(result.state, "docker-argv"), "utf8");
+      expect(argv).toContain("-e\nPROJECT_MODE\n");
+      expect(argv).not.toContain("$(id)");
+    });
+
+    it("adds nothing when no bundle is passed", () => {
+      const result = run(image, "sonnet", "ANTHROPIC_API_KEY", "ok", { _EXTRA_ENV: "", _EXTRA_SECRET_ENV: "" });
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      const env = readFileSync(join(result.state, "model-env.json"), "utf8");
+      expect(env).not.toMatch(/PACKAGE_TOKEN|AGENT_\w+_ENV_NAMES/);
+      expect(readFileSync(join(result.state, "model-input"), "utf8")).not.toContain("Injected environment variables");
+    });
+
     it("preserves a failing exit status and still publishes sanitized logs", () => {
       const result = run(image, "sonnet", "ANTHROPIC_API_KEY", "fail");
       expect(result.status).toBe(42);
@@ -248,8 +283,10 @@ describe("launcher", () => {
   });
 
   it("does not start a container when the secret set is invalid", () => {
-    const result = run("developer", "sonnet", "ANTHROPIC_API_KEY", "ok", { _INJECTED_SECRET_NAMES: '["BAD-NAME"]' });
+    const result = run("developer", "sonnet", "ANTHROPIC_API_KEY", "ok", { _EXTRA_SECRET_ENV: "PACKAGE_TOKEN=first-canary\nsecond-canary" });
     expect(result.status).toBe(1);
+    expect(result.stdout).toContain("AGENT_EXTRA_ENV record on line 2");
+    expect(result.stdout + result.stderr).not.toContain("canary");
     expect(existsSync(join(result.state, "docker-argv"))).toBe(false);
     expect(result.outputs["logs-ready"]).toBeUndefined();
   });

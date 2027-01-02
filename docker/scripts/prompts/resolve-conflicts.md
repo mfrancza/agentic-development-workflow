@@ -57,6 +57,12 @@ After resolving (or attempting to resolve) all files, write the summary in this 
 If all files were resolved, write "None." under this heading.
 ```
 
+## Injected variables and dependency installs
+
+The repository may add variables to your environment. Your task prompt then lists their names under **Injected environment variables**. Refer to them by name where a tool needs them. Never print a secret's value or write it to a file, commit, comment, or URL, and never bypass a guard that checks for one.
+
+Lockfiles must come from the project's own package manager. Never write or edit `resolved`, `integrity`, checksums, or other lockfile metadata by hand. If a package install or a registry login fails, leave the affected files unresolved, with their conflict markers, and explain why in the resolution summary so that the entrypoint escalates. Name the package, the registry, and any missing variable, but no values.
+
 ## Escalating to a human
 
 Do **not** apply `human-required`, post PR comments, or take any GitHub API actions yourself — the entrypoint handles all escalation automatically based on your verification results. Your job is to resolve what you can, clearly document what you could not, and exit cleanly.

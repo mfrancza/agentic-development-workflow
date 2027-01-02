@@ -118,6 +118,16 @@ When injected secrets are present (names listed in `AGENT_SECRET_ENV_NAMES` with
 - To recover, re-run from the remote branch, or remove the value from **every** unpublished commit. Close any draft PR the failed run left before re-running, because a re-run promotes an existing draft as it is. Never force-push to clear the guard.
 - Git hooks are bypassable. This catches accidental leaks; it does not contain a model that deliberately evades it.
 
+### Extra environment bundles
+
+Every container reusable accepts an optional `extra-env` input (public) and `AGENT_EXTRA_ENV` secret, both holding `NAME=value` lines. The format and reserved names are defined in [`docker/scripts/lib/extra-env.mjs`](docker/scripts/lib/extra-env.mjs). See [Decision 1](docs/design/custom-agent-context.md#1-one-explicit-bundle-for-secrets-a-separate-bundle-for-public-values) and the [adopter guide](docs/adopting.md#extra-environment-variables-for-agents).
+
+- This repository's caller stubs pass neither bundle.
+- Bind `secrets.AGENT_EXTRA_ENV` only in the step that runs the container. Never put it in a job output, matrix, `$GITHUB_ENV`, or an authorization job.
+- The launcher parses the bundles, masks each secret, and passes names, never values, on the Docker command line.
+- The container receives name lists in `AGENT_SECRET_ENV_NAMES`, `AGENT_PUBLIC_ENV_NAMES`, and `AGENT_OMITTED_ENV_NAMES`. The entrypoint checks them again, unsets omitted names, and adds the injected names to the model's prompt.
+- When you add an uppercase variable to `run-agent` or an entrypoint, add it to the reserved names; `.github/scripts/test/extra-env.test.ts` fails until you do.
+
 ### Pre-commit checks backstop
 
 For actions that touch `.github/` (`implement`, `fix-checks`, `respond-review`, `fix-deployment`), the entrypoint calls `pre_commit_checks_run` from [`docker/scripts/lib/pre-commit-checks.sh`](docker/scripts/lib/pre-commit-checks.sh) after the agent exits. When the diff `HEAD_BEFORE_CLAUDE..HEAD` touches `.github/`, the helper runs the configured check command in the configured directory and posts a PR comment on failure. The push always proceeds regardless of the outcome (fail-open; CI is the enforcement layer). For `fix-checks` and `respond-review`, the check runs before the entrypoint's explicit push; for `implement` and `fix-deployment`, it runs after the push (the agent pushes internally for `implement`; `fix-deployment` needs the PR to be created before posting a comment, so the check runs after `git push` and `gh pr create`).
@@ -552,10 +562,10 @@ The upload steps live in the eight `*-reusable.yml` files that run agent contain
 
 **Redaction:** secret values are snapshotted before any setup or model code runs, then matched literally (raw and JSON-escaped, longest first) and replaced with `***REDACTED-<NAME>***`.
 
-- The tracked set is `FRAMEWORK_SECRET_NAMES` in `secret-redaction.mjs` plus the names in the framework-owned `AGENT_SECRET_ENV_NAMES` manifest (a JSON array of variable names, never values). No public input populates that manifest.
+- The tracked set is `FRAMEWORK_SECRET_NAMES` in `secret-redaction.mjs` plus the names in the framework-owned `AGENT_SECRET_ENV_NAMES` manifest (a JSON array of variable names, never values). The `run-agent` launcher sets that manifest from the `AGENT_EXTRA_ENV` bundle.
 - Redaction runs in the container and again, independently, on the runner. It also covers live workflow output and the comments the entrypoint posts itself.
 - It guards against accidental leaks only; it does not stop a model that deliberately encodes a secret.
-- `docker/reviewer/` is a separate build context, so `docker/reviewer/lib/` holds byte-identical copies of `secret-redaction.{mjs,sh}`. Edit the `docker/scripts/lib/` originals and copy them; a test enforces the match.
+- `docker/reviewer/` is a separate build context, so `docker/reviewer/lib/` holds byte-identical copies of `secret-redaction.{mjs,sh}` and `extra-env.{mjs,sh}`. Edit the `docker/scripts/lib/` originals and copy them; a test enforces the match.
 
 **Local runs:** add `-v "$PWD/logs:/home/agent/logs"` to the `docker run` invocation to get the same artifacts on disk (see [README.md](README.md#4-build-the-developer-agent-container)).
 
