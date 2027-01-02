@@ -28,6 +28,7 @@ See [`docs/design-philosophy.md`](docs/design-philosophy.md) for the reasoning b
 │   └── reviewer/                     # Reviewer agent image — separate from the developer image
 │       ├── Dockerfile                # Same base recipe as docker/Dockerfile (node + gh + Claude Code + Codex CLI + Grok Build CLI)
 │       ├── entrypoint.sh             # Review-only entrypoint (no AGENT_ACTION dispatch; no push/commit code)
+│       ├── lib/                      # Copies of the shared secret-redaction helpers
 │       └── prompts/                  # Reviewer system prompt(s)
 ├── terraform/                        # Repo settings, branch-protection ruleset, Actions vars
 │   └── modules/                      # Single-purpose reusable modules (labels, agent-vars, branch-protection, actions-policy, security)
@@ -513,13 +514,19 @@ for details). See the same doc for the required sequencing.
 
 Every agent container run produces two items inside `/home/agent/logs/`:
 
-- `container.log` — merged stdout/stderr of the run (all `log()` lines from the entrypoint, output from `gh`/`git` and other tools, and the final Claude response text).
-- `session/` — a copy of `~/.claude/projects/**/*.jsonl` (Claude Code session transcripts), one JSONL file per session, containing every turn, tool call, tool result, and model response with timestamps.
+- `container.log` — merged stdout/stderr of the run (all `log()` lines from the entrypoint, output from `gh`/`git` and other tools, and the final model response text).
+- `session/` — redacted copies of the JSON and JSONL session transcripts written by the model CLI that ran, under `claude/`, `codex/`, or `grok/`. The harvested locations are listed in `transcriptRoots()` in [`docker/scripts/lib/secret-redaction.mjs`](docker/scripts/lib/secret-redaction.mjs); CLI credentials, configuration, and databases are never harvested. Re-check those locations when bumping a pinned CLI version.
 
-The entrypoint writes `container.log` via a `tee` redirect installed at the top of the script — so even env-validation failure messages are captured — and copies session files in a trap-EXIT handler so they survive all exit paths (normal completion, `set -e` abort, SIGTERM).
-An OOM kill (SIGKILL) bypasses the trap; whatever `tee` has already written to the bind-mount is the only artifact that survives that scenario.
+The entrypoint writes `container.log` via a `tee` redirect installed at the top of the script — so even env-validation failure messages are captured — and harvests transcripts in a trap-EXIT handler so they survive normal completion, `set -e` aborts, and other handled exits.
+A SIGKILL (e.g. an OOM kill or a cancelled workflow) bypasses the trap; the artifact then contains `container.log` only.
 
-**In CI**, the workflow pre-creates the host directory and the logs directory is uploaded as a GitHub Actions artifact after the container exits (`if: always()`, so it uploads on both success and failure).
+**In CI**, the [`run-agent`](.github/actions/run-agent/action.yml) action's launcher ([`launch-container.mjs`](.github/actions/run-agent/launch-container.mjs)) owns the log directories:
+
+- Docker output and the container's log mount stay in a private directory that is never an upload path and is deleted afterwards.
+- Once the container is confirmed gone, redacted copies are written to a fresh directory, exposed as the action's `logs-dir` output.
+- The `logs-ready` output is `true` only when that succeeded. Every `actions/upload-artifact` step for agent logs must use `if: always() && steps.agent.outputs.logs-ready == 'true'` and upload only `steps.agent.outputs.logs-dir`.
+- The container's nonzero exit status is preserved; a sanitization failure fails an otherwise successful run and uploads nothing.
+
 Artifact names encode the workflow context (e.g. `agent-logs-implement-issue-42-run-<run_id>-<attempt>`); retention is 30 days.
 Download an artifact with:
 
@@ -527,10 +534,14 @@ Download an artifact with:
 gh run download <run-id> --name <artifact-name>
 ```
 
-The bind-mount and upload steps are present in all eight agent-container workflows. For all eight workflows, these steps live in the corresponding `*-reusable.yml` file (e.g. `agent-implement-reusable.yml`, `agent-fix-checks-reusable.yml`), not the caller stub — the caller stubs contain only the `uses:` delegation line. Artifact upload runs for all eight whenever those workflows execute.
+The upload steps live in the eight `*-reusable.yml` files that run agent containers (e.g. `agent-implement-reusable.yml`, `agent-review-worker-reusable.yml`), not the caller stubs.
 
-**Redaction:** the entrypoint runs a `sed` pass over every file in `/home/agent/logs/` before the workflow reads the mount, replacing the literal values of `GH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `XAI_API_KEY` with `***REDACTED-GH_TOKEN***`, `***REDACTED-ANTHROPIC_API_KEY***`, `***REDACTED-OPENAI_API_KEY***`, and `***REDACTED-XAI_API_KEY***` respectively.
-The substitution runs inside the container; the token values never appear in a workflow-side shell command, and the redacted directory is what `actions/upload-artifact` stores and retains.
+**Redaction:** secret values are snapshotted before any setup or model code runs, then matched literally (raw and JSON-escaped, longest first) and replaced with `***REDACTED-<NAME>***`.
+
+- The tracked set is `FRAMEWORK_SECRET_NAMES` in `secret-redaction.mjs` plus the names in the framework-owned `AGENT_SECRET_ENV_NAMES` manifest (a JSON array of variable names, never values). No public input populates that manifest.
+- Redaction runs in the container and again, independently, on the runner. It also covers live workflow output and the comments the entrypoint posts itself.
+- It guards against accidental leaks only; it does not stop a model that deliberately encodes a secret.
+- `docker/reviewer/` is a separate build context, so `docker/reviewer/lib/` holds byte-identical copies of `secret-redaction.{mjs,sh}`. Edit the `docker/scripts/lib/` originals and copy them; a test enforces the match.
 
 **Local runs:** add `-v "$PWD/logs:/home/agent/logs"` to the `docker run` invocation to get the same artifacts on disk (see [README.md](README.md#4-build-the-developer-agent-container)).
 

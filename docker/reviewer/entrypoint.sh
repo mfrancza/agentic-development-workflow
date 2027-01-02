@@ -25,6 +25,8 @@ AGENT_MAX_TURNS="${AGENT_MAX_TURNS:-${CLAUDE_MAX_TURNS:-100}}"
 SCRIPTS_DIR="/opt/agent"
 WORK_DIR="/home/agent/work"
 
+source "${SCRIPTS_DIR}/lib/secret-redaction.sh"
+
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
@@ -164,6 +166,10 @@ run_agent() {
 # Installed before the preamble so env-validation errors are captured too.
 # -----------------------------------------------------------------------------
 
+# Snapshot secret values first: nothing that runs later can change what the
+# redaction passes look for.
+secret_redaction_init
+
 mkdir -p /home/agent/logs
 
 # Save original stderr to fd 3, then wire both stdout and stderr through tee
@@ -184,7 +190,7 @@ _log_capture_exit() {
     #    stdout must be closed before restoring stderr; leaving either fd open
     #    keeps the pipe open and tee will never see EOF, causing wait to hang.
     #    Re-open stdout to /dev/null after closing so that child processes
-    #    (find, sed) have a valid fd and do not emit "bad file descriptor" on exit.
+    #    have a valid fd and do not emit "bad file descriptor" on exit.
     exec >&-          # close stdout — signals EOF on the pipe to tee
     exec 1>/dev/null  # reopen stdout to /dev/null for subsequent child processes
     exec 2>&3         # restore stderr to the saved original (fd 3)
@@ -193,41 +199,14 @@ _log_capture_exit() {
     # 3. Block until the tee subprocess has flushed everything to container.log.
     wait
 
-    # 4. Copy Claude session files into the log directory.  Non-fatal if the
-    #    projects directory does not exist (a run that never invoked Claude has
-    #    no ~/.claude/projects/).
-    mkdir -p /home/agent/logs/session
-    cp -a ~/.claude/projects/. /home/agent/logs/session/ 2>/dev/null || true
-
-    # 5. Redact secret values before the workflow reads the bind-mount.
-    #    Skip redaction for any variable that is empty — an empty sed pattern
-    #    matches every character boundary and corrupts files.
-    #    Two-pass BRE escaping: first escape . ^ $ * \ /, then [ separately
-    #    ([ cannot appear inside its own bracket expression in a single pass).
-    if [ -n "${GH_TOKEN:-}" ]; then
-        _escaped_token=$(printf '%s\n' "${GH_TOKEN}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_token}/***REDACTED-GH_TOKEN***/g" {} +
-    fi
-    if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-        _escaped_key=$(printf '%s\n' "${ANTHROPIC_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_key}/***REDACTED-ANTHROPIC_API_KEY***/g" {} +
-    fi
-    if [ -n "${OPENAI_API_KEY:-}" ]; then
-        _escaped_openai=$(printf '%s\n' "${OPENAI_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_openai}/***REDACTED-OPENAI_API_KEY***/g" {} +
-    fi
-    if [ -n "${XAI_API_KEY:-}" ]; then
-        _escaped_xai=$(printf '%s\n' "${XAI_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_xai}/***REDACTED-XAI_API_KEY***/g" {} +
-    fi
+    # 4. Redact the log directory in place and harvest redacted copies of the
+    #    CLI session transcripts. Must stay last: its status is the function's.
+    secret_redaction_finalize /home/agent/logs
 }
 # Save the exit code before the trap runs so the container exits with the
 # original code even after the trap body executes additional commands.
-trap '_exit_code=$?; _log_capture_exit || true; exit $_exit_code' EXIT
+# A failed redaction only changes the status of an otherwise successful run.
+trap '_exit_code=$?; _log_capture_exit || _exit_code=$((_exit_code ? _exit_code : 1)); exit $_exit_code' EXIT
 
 # -----------------------------------------------------------------------------
 # Preamble: resolve provider and validate credentials/required vars

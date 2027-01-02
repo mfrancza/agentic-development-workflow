@@ -2,6 +2,9 @@
 
 **Issue:** [#32](https://github.com/mfrancza/agentic-development-workflow/issues/32)
 
+**Amended by:** [`custom-agent-context.md`](custom-agent-context.md) Decision 2, which replaces the
+uploaded bind-mount and `sed` redaction with runner-side finalization and covers every CLI's transcripts.
+
 ## Summary
 
 Capture two log streams from every agent container run — the process's merged

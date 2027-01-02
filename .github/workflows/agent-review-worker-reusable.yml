@@ -324,13 +324,8 @@ jobs:
           pr-number: ${{ inputs.pr-number }}
           head-sha: ${{ needs.resolve.outputs.head-sha }}
 
-      - name: Prepare agent log directory
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/agent-logs"
-          chmod 0777 "${RUNNER_TEMP}/agent-logs"
-
       - name: Run reviewer agent
+        id: agent
         # The container records the GraphQL IDs of addressed review threads
         # into the mounted output directory; the resolve step below reads them.
         # Per-leg output-dir uses strategy.job-index to make the path explicit
@@ -351,14 +346,13 @@ jobs:
           output-dir: ${{ runner.temp }}/reviewer-output-${{ strategy.job-index }}
           output-mount: /agent-output
           resolve-threads-file: /agent-output/resolve-threads.txt
-          logs-dir: ${{ runner.temp }}/agent-logs
 
       - name: Upload agent logs
-        if: always()
+        if: always() && steps.agent.outputs.logs-ready == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
           name: agent-logs-review-pr-${{ inputs.pr-number }}-${{ steps.slug.outputs.value }}-run-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/agent-logs
+          path: ${{ steps.agent.outputs.logs-dir }}
           retention-days: ${{ inputs.logs-retention-days }}
           if-no-files-found: warn
 

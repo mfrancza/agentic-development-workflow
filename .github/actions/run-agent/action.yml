@@ -8,7 +8,8 @@ description: >
   CODE_REVIEWERS, ALLOWLIST_RESOLVER_TOKEN, FIX_CHECKS_ALLOW, GITHUB_HEAD_SHA_AT_TRIGGER,
   GROOM_IMPL_ANCHOR_MODEL, GROOM_DESIGN_ANCHOR_MODEL). Also creates and mounts an output directory when
   output-dir and output-mount are supplied (used by agent-review for the
-  RESOLVE_THREADS_FILE hand-off).
+  RESOLVE_THREADS_FILE hand-off). Container output and session transcripts are
+  redacted into a fresh directory exposed through the logs-* outputs.
   Pull mode (image non-empty): pulls the specified image and skips the build.
   Build mode (image empty, default): builds from build-context.
 
@@ -109,14 +110,23 @@ inputs:
       applicable (agent-review only).
     required: false
     default: ''
+
+outputs:
+  logs-ready:
+    description: >
+      'true' only when the run's logs were sanitized successfully. Gate every
+      log upload on this value, combined with always(), so that nothing is
+      uploaded after a sanitization failure or a killed launcher.
+    value: ${{ steps.run.outputs.logs-ready }}
   logs-dir:
     description: >
-      Host path of the log directory to bind-mount at /home/agent/logs inside
-      the container. The caller is responsible for creating this directory and
-      setting chmod 0777 before invoking this action — only the bind-mount is
-      wired here.
-    required: false
-    default: ''
+      Fresh directory holding the sanitized container.log and session/
+      transcripts; empty unless logs-ready is 'true'. This is the only log
+      path that may be uploaded.
+    value: ${{ steps.run.outputs.logs-dir }}
+  container-exit-code:
+    description: 'Exit status of the agent container.'
+    value: ${{ steps.run.outputs.container-exit-code }}
 
 runs:
   using: composite
@@ -151,6 +161,7 @@ runs:
         docker build -t "${_IMAGE_TAG}" "${ctx}"
 
     - name: Run agent
+      id: run
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh-token }}
@@ -169,7 +180,10 @@ runs:
         _OUTPUT_DIR: ${{ inputs.output-dir }}
         _OUTPUT_MOUNT: ${{ inputs.output-mount }}
         _RESOLVE_THREADS_FILE: ${{ inputs.resolve-threads-file }}
-        _LOGS_DIR: ${{ inputs.logs-dir }}
+        _ACTION_PATH: ${{ github.action_path }}
+        # JSON array of additional secret variable names to track. No input
+        # feeds this yet, so it is pinned empty to ignore any ambient value.
+        _INJECTED_SECRET_NAMES: ''
         _IMAGE_TAG: ${{ inputs.image-tag }}
       run: |
         set -euo pipefail
@@ -234,10 +248,10 @@ runs:
           _vol_args+=(-v "${_OUTPUT_DIR}:${_OUTPUT_MOUNT}")
         fi
 
-        # Bind-mount the log directory when the caller has pre-created it.
-        [[ -n "${_LOGS_DIR}" ]] && _vol_args+=(-v "${_LOGS_DIR}:/home/agent/logs")
-
-        docker run --rm \
+        # exec: the runner signals this process on cancellation, and the launcher
+        # must receive that itself to stop the container. Secrets are forwarded
+        # by name only, so no value appears in argv.
+        exec node "${_ACTION_PATH}/launch-container.mjs" \
           -e GH_TOKEN \
           "${_key_env[@]}" \
           -e GITHUB_REPO \
@@ -245,3 +259,12 @@ runs:
           "${_opt_env[@]}" \
           "${_vol_args[@]}" \
           "${_EFFECTIVE_IMAGE}"
+
+    # Normally a no-op: the launcher removes its own files. This covers a
+    # launcher that was killed before it could.
+    - name: Remove private agent files
+      if: ${{ always() }}
+      shell: bash
+      env:
+        _ACTION_PATH: ${{ github.action_path }}
+      run: node "${_ACTION_PATH}/launch-container.mjs" --cleanup
