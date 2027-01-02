@@ -37,7 +37,7 @@ describe("respond-review round-limit workflow contract", () => {
   it("enforces the gate under the existing lock after trusted checkout and token minting", () => {
     expect(work).toContain("needs: [feedback-gate, authorize]");
     expect(work).toContain("group: agent-branch-pr-${{ inputs.pr-number }}\n      cancel-in-progress: false");
-    const ordered = ["Resolve helpers-ref to commit SHA", "Check out upstream helper actions", "Verify helper checkout HEAD matches resolved SHA", "Check review freshness", "Mint installation token for developer-agent", "Detect team references for escalation assignees", "Mint installation token for escalation assignee resolver", "Check review-round limit", "Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Prepare agent log directory", "Run agent", "Upload agent logs"];
+    const ordered = ["Resolve helpers-ref to commit SHA", "Check out upstream helper actions", "Verify helper checkout HEAD matches resolved SHA", "Check review freshness", "Mint installation token for developer-agent", "Detect team references for escalation assignees", "Mint installation token for escalation assignee resolver", "Check review-round limit", "Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Run agent", "Upload agent logs"];
     const positions = ordered.map((name) => work.indexOf(step(name)));
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
     expect(step("Check out upstream helper actions")).toContain("ref: ${{ steps.resolve-ref.outputs.sha }}");
@@ -60,10 +60,10 @@ describe("respond-review round-limit workflow contract", () => {
   });
 
   it("fails closed for all preparation while retaining artifacts", () => {
-    for (const name of ["Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Prepare agent log directory", "Run agent"]) {
+    for (const name of ["Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Run agent"]) {
       expect(step(name)).toContain("steps.review-round-limit.outputs.proceed == 'true'");
     }
-    for (const name of ["Mint installation token for developer-agent", "Detect team references for escalation assignees", "Mint installation token for escalation assignee resolver", "Check review-round limit", "Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Prepare agent log directory", "Run agent"]) {
+    for (const name of ["Mint installation token for developer-agent", "Detect team references for escalation assignees", "Mint installation token for escalation assignee resolver", "Check review-round limit", "Resolve linked issue from PR body", "Resolve Claude model from issue labels", "Run agent"]) {
       expect(step(name)).toContain("steps.review-freshness.outputs.proceed == 'true'");
     }
     const freshness = step("Check review freshness");

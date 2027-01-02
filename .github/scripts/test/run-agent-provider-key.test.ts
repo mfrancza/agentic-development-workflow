@@ -72,7 +72,7 @@ function entrypointRoutes(content: string): Array<{ pattern: string; provider: P
 
 describe("run-agent forwards exactly one provider API key", () => {
   it("does not pass all three keys unconditionally on the docker run line", () => {
-    const dockerRun = action.slice(action.indexOf("docker run --rm"));
+    const dockerRun = action.slice(action.indexOf('exec node "${_ACTION_PATH}/launch-container.mjs"'));
     expect(dockerRun).not.toMatch(/-e ANTHROPIC_API_KEY \\\n\s*-e OPENAI_API_KEY/);
     expect(dockerRun).toContain('"${_key_env[@]}"');
   });
