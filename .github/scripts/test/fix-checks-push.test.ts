@@ -30,6 +30,7 @@ function run(model: string, options: { check?: string; setupFailure?: boolean; r
     log() { printf '%s\n' "$*"; }
     source "$GUARD"
     source "$REDACTION"; secret_redaction_init
+    source "$(dirname "$GUARD")/outgoing-secret-guard.sh"
     source "$CHECKS"
     setup_repo() { cd "$WORK_DIR"; }
     fix_checks_should_run() { return 0; }
@@ -156,11 +157,13 @@ describe("fix-checks guarded publication", () => {
     expect(git(remote, "rev-parse", ref)).toBe(git(agent, "rev-parse", "HEAD"));
     expect(result.events).toContain(provider === "anthropic" ? "--system-prompt-file" : provider === "openai" ? "--sandbox danger-full-access" : "--always-approve");
   });
-  it.each(["implement", "design"])("leaves %s model publication unguarded", (name) => {
+  it.each(["implement", "design"])("lets the %s model publish when no secrets are injected", (name) => {
     const body = entrypoint.match(new RegExp(`^action_${name}\\(\\) \\{\\n[\\s\\S]*?^\\}`, "m"))?.[0];
     const result = spawnSync("bash", ["-euo", "pipefail", "-c", `
       log() { :; }
       source "$GUARD"
+      source "$(dirname "$GUARD")/secret-redaction.sh"; secret_redaction_init
+      source "$(dirname "$GUARD")/outgoing-secret-guard.sh"
       setup_repo() { cd "$WORK_DIR"; }
       pre_commit_checks_run() { :; }
       check_pr_readiness_and_promote() { printf 'ready-check\\n' >> "$EVENTS"; }

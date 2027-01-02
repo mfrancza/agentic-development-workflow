@@ -55,6 +55,7 @@ function runAction(model: string, options: { checkout?: string; check?: string; 
     source "$REDACTION"; secret_redaction_init
     source "$CHECKS"
     source "$GUARD"
+    source "$(dirname "$GUARD")/outgoing-secret-guard.sh"
     source "$REPLY_HELPER"
     setup_repo() { cd "$WORK_DIR"; }
     gh() {
@@ -92,6 +93,8 @@ function runNormalAction(name: string, model: string, ref: string) {
     log() { printf '%s\n' "$*"; }
     source "$CHECKS"
     source "$GUARD"
+    source "$(dirname "$GUARD")/secret-redaction.sh"; secret_redaction_init
+    source "$(dirname "$GUARD")/outgoing-secret-guard.sh"
     setup_repo() { cd "$WORK_DIR"; }
     fix_checks_should_run() { return 0; }
     gh() {

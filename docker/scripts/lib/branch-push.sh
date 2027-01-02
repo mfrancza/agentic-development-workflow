@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Requires outgoing-secret-guard.sh. The guard gets no baseline for a new ref:
+# the branch under review must already exist on the remote.
 
 branch_push_review_failure() {
     log "branch-push: $1; branch=$2 start=$3 observed=$4 local=$5. Publication failed; rerun from the current remote or recover local commits from the run."
@@ -35,7 +37,7 @@ branch_push_review() {
     fi
 
     if git merge-base --is-ancestor "$observed" "$head"; then
-        if git push origin "HEAD:refs/heads/${branch}"; then
+        if with_outgoing_secret_guard "" git push origin "HEAD:refs/heads/${branch}"; then
             return 0
         fi
         branch_push_review_failure "normal push rejected; no force push attempted" "$branch" "$start" "$observed" "$head"
@@ -61,7 +63,7 @@ branch_push_review() {
         branch_push_review_failure "remote changed during the run; no force push attempted" "$branch" "$start" "$observed" "$head"
         return 1
     fi
-    if git push --force-with-lease="refs/heads/${branch}:${start}" origin "HEAD:refs/heads/${branch}"; then
+    if with_outgoing_secret_guard "" git push --force-with-lease="refs/heads/${branch}:${start}" origin "HEAD:refs/heads/${branch}"; then
         return 0
     fi
     branch_push_review_failure "explicit-lease push rejected; no retry attempted" "$branch" "$start" "$observed" "$head"

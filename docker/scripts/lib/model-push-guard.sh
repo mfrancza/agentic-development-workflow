@@ -1,7 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 
-run_agent_without_push() (
+# Run the model with every ordinary push from the checkout refused.
+run_agent_without_push() {
+    with_pre_push_hook \
+        'echo "Do not git push in this model session. Commit locally; the entrypoint will push after the session exits." >&2
+exit 1' \
+        run_agent "$@"
+}
+
+# with_pre_push_hook <hook-body> <command> [args...]
+#
+# Runs a command with <hook-body> (bash) as the checkout's pre-push hook. Other
+# hooks stay active, and the original configuration is restored afterwards. The
+# body decides whether to run the replaced hook: ORIGINAL_PRE_PUSH holds its
+# path, or is empty when hooks are disabled. The path may not exist.
+with_pre_push_hook() (
+    local hook_body="$1"
+    shift
     local checkout hooks_dir effective_path temporary_dir overlay snapshot_status hook name original_umask
     local config_touched=0
     local -a original_paths=()
@@ -97,9 +113,9 @@ run_agent_without_push() (
         done
         shopt -u nullglob dotglob
     fi
-    if ! printf '%s\n' '#!/bin/bash' \
-        'echo "Do not git push in this model session. Commit locally; the entrypoint will push after the session exits." >&2' \
-        'exit 1' > "$overlay/pre-push" || ! chmod 700 "$overlay/pre-push"; then
+    # A hook that is not executable (e.g. /tmp mounted noexec) is silently ignored.
+    if ! printf '#!/bin/bash\nORIGINAL_PRE_PUSH=%q\n%s\n' "${hooks_dir:+$hooks_dir/pre-push}" "$hook_body" > "$overlay/pre-push" \
+        || ! chmod 700 "$overlay/pre-push" || [[ ! -x "$overlay/pre-push" ]]; then
         echo 'ERROR: Cannot create model pre-push hook' >&2
         return 1
     fi
@@ -114,5 +130,5 @@ run_agent_without_push() (
         return 1
     fi
     umask "$original_umask"
-    run_agent "$@"
+    "$@"
 )

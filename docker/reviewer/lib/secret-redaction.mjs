@@ -265,7 +265,7 @@ export function finalizeContainerLogs(logsDir, patterns, env = process.env, home
 }
 
 /** Read stdin as `<snapshot JSON> NUL <text>`, calling onText per text chunk. */
-async function readSnapshot(onText) {
+export async function readSnapshot(onText) {
   const header = [];
   let patterns;
   for await (const chunk of process.stdin) {

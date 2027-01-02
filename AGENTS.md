@@ -104,6 +104,20 @@ See [`docs/design-philosophy.md`](docs/design-philosophy.md) for the reasoning b
 - The entrypoint uses normal pushes for `fix-checks`, both `resolve-conflicts` paths, and `fix-deployment`.
 - `.github/scripts/test/entrypoint-push-audit.test.ts` checks the audited normal-only entrypoint push commands for force flags and forced refspecs; it neither proves Git's lease behavior nor polices arbitrary model commands.
 
+#### Outgoing secret guard
+
+When injected secrets are present (names listed in `AGENT_SECRET_ENV_NAMES` with nonempty values), `with_outgoing_secret_guard` in [`docker/scripts/lib/outgoing-secret-guard.sh`](docker/scripts/lib/outgoing-secret-guard.sh) scans what each push would publish. Without them it does nothing. See [Decision 3](docs/design/custom-agent-context.md#3-a-separate-fail-closed-outgoing-secret-guard).
+
+- Every `git push` in the entrypoint and `branch-push.sh` must be wrapped in it; `.github/scripts/test/outgoing-secret-guard.test.ts` enforces this.
+- It also wraps the `implement`, `design`, `fix-deployment`, and `resolve-conflicts` model sessions. `fix-checks` and `respond-review` sessions keep their outright push ban.
+- It scans every commit, tag, tree, blob, full path name, and ref name that the push makes reachable beyond the destination ref's current tip, or beyond the commit cloned at the start for a new ref.
+- It fails closed: a match, a missing baseline, an unreadable object, a shallow clone, or a scanner error blocks the push.
+- A blocked push fails the run even if the model ignores it. No marker, readiness change, or re-review request follows, and later pushes in the same session are refused.
+- A run also fails if something replaces the hook during a model session, such as a hook installer run by `npm ci`. Disable that installer in agent runs (e.g. `HUSKY=0`).
+- On a match, the guard applies `human-required` (plus `conflicts-escalated` for `resolve-conflicts`) and comments with variable names and object IDs only.
+- To recover, re-run from the remote branch, or remove the value from **every** unpublished commit. Close any draft PR the failed run left before re-running, because a re-run promotes an existing draft as it is. Never force-push to clear the guard.
+- Git hooks are bypassable. This catches accidental leaks; it does not contain a model that deliberately evades it.
+
 ### Pre-commit checks backstop
 
 For actions that touch `.github/` (`implement`, `fix-checks`, `respond-review`, `fix-deployment`), the entrypoint calls `pre_commit_checks_run` from [`docker/scripts/lib/pre-commit-checks.sh`](docker/scripts/lib/pre-commit-checks.sh) after the agent exits. When the diff `HEAD_BEFORE_CLAUDE..HEAD` touches `.github/`, the helper runs the configured check command in the configured directory and posts a PR comment on failure. The push always proceeds regardless of the outcome (fail-open; CI is the enforcement layer). For `fix-checks` and `respond-review`, the check runs before the entrypoint's explicit push; for `implement` and `fix-deployment`, it runs after the push (the agent pushes internally for `implement`; `fix-deployment` needs the PR to be created before posting a comment, so the check runs after `git push` and `gh pr create`).
