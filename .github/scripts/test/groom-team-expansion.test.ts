@@ -112,12 +112,16 @@ describe("groom resolver token forwarding contract", () => {
     const result = spawnSync("bash", ["-c", `
       set -euo pipefail
       log() { :; }
+      source "$SECRET_REDACTION"
+      secret_redaction_init
       eval "$LOG_CAPTURE_FUNCTION"
       exec 3>&2
       _log_capture_exit
     `], {
       env: {
         ...process.env,
+        HOME: logDir,
+        SECRET_REDACTION: new URL("docker/scripts/lib/secret-redaction.sh", repoRoot).pathname,
         ALLOWLIST_RESOLVER_TOKEN: "resolver[secret]/value",
         LOG_CAPTURE_FUNCTION: functionMatch![0]
           .replace("\n# Save the exit code", "")

@@ -58,6 +58,7 @@ RUN test -f /usr/local/bin/grok && runuser -u agent -- /usr/local/bin/grok --ver
 # ships no git-askpass.sh and no commit/push code paths — see
 # docs/design/reviewer-container.md decision 3 (structural no-write guarantee).
 COPY entrypoint.sh /opt/agent/entrypoint.sh
+COPY lib/ /opt/agent/lib/
 COPY prompts/ /opt/agent/prompts/
 RUN chmod +x /opt/agent/entrypoint.sh
 

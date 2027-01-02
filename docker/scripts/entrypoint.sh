@@ -24,7 +24,9 @@ source "${SCRIPTS_DIR}/lib/fix-checks-guard.sh"
 # Pre-commit checks backstop: runs the configured check command when a push
 # would touch .github/.  Fail-open — does not abort the caller on backstop
 # errors.  Requires log() (defined below) and the standard env vars
-# (WORK_DIR, GITHUB_REPO, GH_TOKEN).
+# (WORK_DIR, GITHUB_REPO, GH_TOKEN), and redact_secrets from
+# secret-redaction.sh.
+source "${SCRIPTS_DIR}/lib/secret-redaction.sh"
 source "${SCRIPTS_DIR}/lib/pre-commit-checks.sh"
 source "${SCRIPTS_DIR}/lib/branch-push.sh"
 source "${SCRIPTS_DIR}/lib/model-push-guard.sh"
@@ -304,6 +306,10 @@ agent_escalated_issue() {
 # Installed before the preamble so env-validation errors are captured too.
 # -----------------------------------------------------------------------------
 
+# Snapshot secret values first: nothing that runs later can change what the
+# redaction passes look for.
+secret_redaction_init
+
 mkdir -p /home/agent/logs
 
 # Save original stderr to fd 3, then wire both stdout and stderr through tee
@@ -320,7 +326,7 @@ _log_capture_exit() {
     #    stdout must be closed before restoring stderr; leaving either fd open
     #    keeps the pipe open and tee will never see EOF, causing wait to hang.
     #    Re-open stdout to /dev/null after closing so that child processes
-    #    (find, sed) have a valid fd and do not emit "bad file descriptor" on exit.
+    #    have a valid fd and do not emit "bad file descriptor" on exit.
     exec >&-          # close stdout — signals EOF on the pipe to tee
     exec 1>/dev/null  # reopen stdout to /dev/null for subsequent child processes
     exec 2>&3         # restore stderr to the saved original (fd 3)
@@ -329,46 +335,14 @@ _log_capture_exit() {
     # 3. Block until the tee subprocess has flushed everything to container.log.
     wait
 
-    # 4. Copy Claude session files into the log directory.  Non-fatal if the
-    #    projects directory does not exist (a run that never invoked Claude has
-    #    no ~/.claude/projects/).
-    mkdir -p /home/agent/logs/session
-    cp -a ~/.claude/projects/. /home/agent/logs/session/ 2>/dev/null || true
-
-    # 5. Redact secret values before the workflow reads the bind-mount.
-    #    Skip redaction for any variable that is empty — an empty sed pattern
-    #    matches every character boundary and corrupts files.
-    #    Two-pass BRE escaping: first escape . ^ $ * \ /, then [ separately
-    #    ([ cannot appear inside its own bracket expression in a single pass).
-    if [ -n "${GH_TOKEN:-}" ]; then
-        _escaped_token=$(printf '%s\n' "${GH_TOKEN}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_token}/***REDACTED-GH_TOKEN***/g" {} +
-    fi
-    if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-        _escaped_key=$(printf '%s\n' "${ANTHROPIC_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_key}/***REDACTED-ANTHROPIC_API_KEY***/g" {} +
-    fi
-    if [ -n "${OPENAI_API_KEY:-}" ]; then
-        _escaped_openai=$(printf '%s\n' "${OPENAI_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_openai}/***REDACTED-OPENAI_API_KEY***/g" {} +
-    fi
-    if [ -n "${XAI_API_KEY:-}" ]; then
-        _escaped_xai=$(printf '%s\n' "${XAI_API_KEY}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_xai}/***REDACTED-XAI_API_KEY***/g" {} +
-    fi
-    if [ -n "${ALLOWLIST_RESOLVER_TOKEN:-}" ]; then
-        _escaped_resolver=$(printf '%s\n' "${ALLOWLIST_RESOLVER_TOKEN}" | sed 's/[.^$*\\/]/\\&/g; s/\[/\\[/g')
-        find /home/agent/logs -type f \
-            -exec sed -i "s/${_escaped_resolver}/***REDACTED-ALLOWLIST_RESOLVER_TOKEN***/g" {} +
-    fi
+    # 4. Redact the log directory in place and harvest redacted copies of the
+    #    CLI session transcripts. Must stay last: its status is the function's.
+    secret_redaction_finalize /home/agent/logs
 }
 # Save the exit code before the trap runs so the container exits with the
 # original code even after the trap body executes additional commands.
-trap '_exit_code=$?; _log_capture_exit || true; exit $_exit_code' EXIT
+# A failed redaction only changes the status of an otherwise successful run.
+trap '_exit_code=$?; _log_capture_exit || _exit_code=$((_exit_code ? _exit_code : 1)); exit $_exit_code' EXIT
 
 # -----------------------------------------------------------------------------
 # Preamble: resolve provider and validate credentials/required vars
@@ -982,6 +956,7 @@ Conflicted files:
 $(echo "$CONFLICTED_FILES" | sed 's/^/- /')
 
 Please resolve the conflicts manually, commit the merge, push, and remove the \`conflicts-escalated\` label when done so future conflicts on this PR are auto-resolved again. Remove \`human-required\` separately when the PR no longer needs human attention."
+        AGENT_FAIL_BODY="$(printf '%s' "$AGENT_FAIL_BODY" | redact_secrets)"
         gh pr comment "$GITHUB_PR_NUMBER" --repo "$GITHUB_REPO" --body "$AGENT_FAIL_BODY"
         exit 1
     fi
@@ -1034,6 +1009,7 @@ $(echo "$UNRESOLVABLE_FILES" | sed 's/^/- /')
 
 Please resolve the conflicts manually, commit the merge, push, and remove the \`conflicts-escalated\` label when done so future conflicts on this PR are auto-resolved again. Remove \`human-required\` separately when the PR no longer needs human attention."
 
+        FALLBACK_BODY="$(printf '%s' "$FALLBACK_BODY" | redact_secrets)"
         gh pr comment "$GITHUB_PR_NUMBER" --repo "$GITHUB_REPO" --body "$FALLBACK_BODY"
 
         exit 1
@@ -1090,6 +1066,7 @@ The conflict-resolution agent resolved the following files with no staged change
 $(echo "$UNJUSTIFIED_FILES" | sed 's/^/- /')
 
 Please review each file, resolve the conflicts intentionally, commit the merge, push, and remove the \`conflicts-escalated\` label when done so future conflicts on this PR are auto-resolved again. Remove \`human-required\` separately when the PR no longer needs human attention."
+            ZERODIFF_BODY="$(printf '%s' "$ZERODIFF_BODY" | redact_secrets)"
             gh pr comment "$GITHUB_PR_NUMBER" --repo "$GITHUB_REPO" --body "$ZERODIFF_BODY"
             exit 1
         fi
@@ -1111,6 +1088,7 @@ The conflict-resolution agent successfully merged \`origin/${BASE_REF}\` into \`
 
 ${CLAUDE_OUTPUT}"
 
+    SUMMARY_BODY="$(printf '%s' "$SUMMARY_BODY" | redact_secrets)"
     gh pr comment "$GITHUB_PR_NUMBER" --repo "$GITHUB_REPO" --body "$SUMMARY_BODY"
 
     log "Conflict resolution complete for PR #${GITHUB_PR_NUMBER}"

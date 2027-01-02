@@ -51,6 +51,8 @@ interface RunOptions {
   /** Exit code for `mktemp`. Defaults to 0 (success).  Set to non-zero to
    *  simulate a full or unavailable temp filesystem. */
   mktempExit?: number;
+  /** Omit the secret snapshot so that redaction fails. */
+  skipSnapshot?: boolean;
 }
 
 function runChecks(options: RunOptions = {}) {
@@ -196,7 +198,9 @@ exec /usr/bin/mktemp "$@"
       `
 set -euo pipefail
 log() { echo "[agent] $*"; }
+source "$SECRET_REDACTION"
 source "$PRE_COMMIT_CHECKS"
+${options.skipSnapshot ? "" : "secret_redaction_init"}
 pre_commit_checks_run "$HEAD_BEFORE_SHA" "$PR_NUMBER"
 `,
     ],
@@ -206,6 +210,7 @@ pre_commit_checks_run "$HEAD_BEFORE_SHA" "$PR_NUMBER"
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         PRE_COMMIT_CHECKS: helper,
+        SECRET_REDACTION: new URL("docker/scripts/lib/secret-redaction.sh", repoRoot).pathname,
         WORK_DIR: workDir,
         GITHUB_REPO: "acme/widgets",
         GH_TOKEN: "fake-token",
@@ -489,6 +494,21 @@ describe("pre-commit-checks backstop", () => {
     expect(output).toContain("pre-commit-checks: mktemp failed");
     expect(output).toContain("skipping checks (fail-open)");
     // No comment should be posted when the temp file could not be created.
+    expect(commentBody).toBeNull();
+  });
+
+  it.each([5, 250])("redacts secrets from the log and comment (%s output lines)", (lines) => {
+    const { output, commentBody } = runChecks({
+      preCommitCheckCmd: `printf 'leak fake-token %s\\n' $(seq ${lines}); exit 1`,
+    });
+    expect(commentBody).toContain("leak ***REDACTED-GH_TOKEN***");
+    expect(commentBody).not.toContain("fake-token");
+    expect(output).not.toContain("leak fake-token 1\n");
+  });
+
+  it("posts nothing when the output cannot be redacted", () => {
+    const { output, commentBody } = runChecks({ npmCheckExit: 1, skipSnapshot: true });
+    expect(output).toContain("could not redact check output; skipping PR comment (fail-open)");
     expect(commentBody).toBeNull();
   });
 

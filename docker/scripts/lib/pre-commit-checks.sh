@@ -8,7 +8,8 @@ set -euo pipefail
 # Returns 0 whether checks pass, fail, or the diff gate skipped;
 # non-zero only on bad arguments. Fail-open on backstop errors.
 #
-# Callers must source this file inside entrypoint.sh where log() is defined.
+# Callers must source this file inside entrypoint.sh where log() is defined,
+# together with secret-redaction.sh, and call secret_redaction_init first.
 #
 # Required env: WORK_DIR, GITHUB_REPO, GH_TOKEN
 # Optional env:
@@ -108,6 +109,16 @@ pre_commit_checks_run() {
 
     log "pre-commit-checks: failed — posting PR comment to PR #${pr_number}"
 
+    # The comment is public, so redact before truncating: cutting first could
+    # split a secret into an unrecognisable remainder. Without a redacted copy
+    # nothing is posted or logged.
+    if ! redact_secrets < "${check_output_file}" > "${check_output_file}.redacted"; then
+        log "pre-commit-checks: could not redact check output; skipping PR comment (fail-open)"
+        rm -f "${check_output_file}" "${check_output_file}.redacted"
+        return 0
+    fi
+    mv -f "${check_output_file}.redacted" "${check_output_file}"
+
     # Build truncated output block (last ~200 lines when output is larger)
     local line_count truncation_prefix="" output_block
     line_count="$(wc -l < "${check_output_file}")"
@@ -149,6 +160,12 @@ ${truncation_prefix}${output_block}
 ${fence}
 EOF
 )"
+
+    # The command line is operator-supplied text, so redact the whole body too.
+    if ! comment_body="$(printf '%s' "${comment_body}" | redact_secrets)"; then
+        log "pre-commit-checks: could not redact PR comment; skipping it (fail-open)"
+        return 0
+    fi
 
     # Post the PR comment — fail-open if posting fails (Decision 3)
     local gh_err gh_exit=0

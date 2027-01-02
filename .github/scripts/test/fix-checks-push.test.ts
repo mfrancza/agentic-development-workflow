@@ -29,6 +29,7 @@ function run(model: string, options: { check?: string; setupFailure?: boolean; r
   const result = spawnSync("bash", ["-euo", "pipefail", "-c", `
     log() { printf '%s\n' "$*"; }
     source "$GUARD"
+    source "$REDACTION"; secret_redaction_init
     source "$CHECKS"
     setup_repo() { cd "$WORK_DIR"; }
     fix_checks_should_run() { return 0; }
@@ -40,7 +41,7 @@ function run(model: string, options: { check?: string; setupFailure?: boolean; r
     eval "$ACTION"
     action_fix_checks
   `], { cwd: agent, encoding: "utf8", env: {
-    ...env, ACTION: action, RUNNERS: runners, AGENT_PROVIDER: options.provider ?? "", AGENT_MODEL: "test-model", AGENT_MAX_TURNS: "7", SCRIPTS_DIR: new URL("../../../docker/scripts", import.meta.url).pathname, GUARD: guard, CHECKS: checks, WORK_DIR: agent, WRITER: writer,
+    ...env, ACTION: action, RUNNERS: runners, AGENT_PROVIDER: options.provider ?? "", AGENT_MODEL: "test-model", AGENT_MAX_TURNS: "7", SCRIPTS_DIR: new URL("../../../docker/scripts", import.meta.url).pathname, GUARD: guard, REDACTION: new URL("../../../docker/scripts/lib/secret-redaction.sh", import.meta.url).pathname, CHECKS: checks, WORK_DIR: agent, WRITER: writer,
     REMOTE: remote, BASELINE: baseline, EVENTS: events, PROMPT: join(root, "prompt"), MODEL: model,
     GITHUB_PR_NUMBER: "123", GITHUB_REPO: "example/repo", GH_TOKEN: "test",
     PRE_COMMIT_SCRIPTS_DIR: ".", PRE_COMMIT_CHECK_CMD: options.check ?? 'printf "check\\n" >> "$EVENTS"; test "$(git --git-dir="$REMOTE" rev-parse refs/heads/feature)" = "$BASELINE"',
