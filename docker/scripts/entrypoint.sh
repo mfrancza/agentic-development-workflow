@@ -125,8 +125,7 @@ run_xai() {
     local system_prompt combined
     system_prompt="$(cat "${SCRIPTS_DIR}/prompts/${prompt_file}")"
     # Grok Build CLI's headless mode (-p/--single) takes the prompt as a
-    # positional string argument; there is no stdin-via-dash sigil (verified
-    # against `grok --help` at CLI v1.0.13 — see PR description). Prepend
+    # string argument (verified against `grok --help` at CLI v1.0.122). Prepend
     # the per-action system prompt to the task prompt with the same `---`
     # separator convention used by run_openai(). See
     # docs/design/grok-build-cli.md Decision 3.
@@ -137,23 +136,22 @@ run_xai() {
 ${user_prompt}"
 
     # `grok -p` / `grok --single` is the headless / scripting mode (verified
-    # against `grok --help` at CLI v1.0.13 — see PR description for the
-    # exact help excerpt).
+    # against `grok --help` at CLI v1.0.122).
     # --model selects the specific Grok model (short form -m also accepted).
     # No --sandbox flag: the outer agent container is the trust boundary
     # (Decision 1 of docs/design/inner-sandbox-posture.md). The grok
     # --sandbox workspace profile delegates to bubblewrap (bwrap), which
     # requires unprivileged user-namespace creation — a syscall class blocked
     # by the outer docker run seccomp default. Omitting the flag leaves grok
-    # in its default no-sandbox posture (verified: no --sandbox equivalent of
-    # "none" exists in grok v1.0.13's flag surface). See Decision 2 of
+    # in its default no-sandbox posture absent configuration overrides. CLI
+    # v1.0.122 also accepts `--sandbox disabled`. See Decision 2 of
     # docs/design/inner-sandbox-posture.md. The reviewer image's run_xai()
     # applies the same omission and is the mirroring reference.
     # --always-approve auto-approves tool executions (equivalent to Claude
     # Code's --dangerously-skip-permissions); required for unattended CI runs.
     # --max-turns passes AGENT_MAX_TURNS through to the CLI's built-in turn
-    # cap (the pinned v1.0.13 release exposes --max-turns <N>; see PR
-    # description). This matches the best-effort policy stated in
+    # cap (the pinned v1.0.122 release exposes --max-turns <N>). This matches
+    # the best-effort policy stated in
     # docs/design/grok-build-cli.md Decision 3.
     # --no-auto-update suppresses background update-check network calls in CI.
     # XAI_API_KEY is read directly from the environment — no grok login step
@@ -396,9 +394,9 @@ case "$AGENT_PROVIDER" in
         ;;
     xai)
         : "${XAI_API_KEY:?XAI_API_KEY is required}"
-        # Grok Build CLI v1.0.13 reads XAI_API_KEY directly from the
-        # environment (shape a — bare env-var; verified against `grok --help`
-        # at the pinned release — see PR description). No grok login step
+        # Grok Build CLI v1.0.122 reads XAI_API_KEY directly from the
+        # environment (shape a — bare env-var; the v1.0.122 authentication
+        # error identifies XAI_API_KEY). No grok login step
         # needed: the CLI uses XAI_API_KEY as the auth fallback when no
         # session token is active. See docs/design/grok-build-cli.md Decision 4.
         command -v grok >/dev/null 2>&1 || { log "ERROR: grok binary not found on PATH — image build is broken"; exit 1; }

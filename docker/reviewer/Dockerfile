@@ -21,14 +21,14 @@ RUN curl -fsSL -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
 # reproducible; override at build time with --build-arg if you want a different
 # release. Kept in sync with docker/Dockerfile so the reviewer and developer
 # images run against the same CLI.
-ARG CLAUDE_CODE_VERSION=2.1.321
+ARG CLAUDE_CODE_VERSION=2.1.354
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
 # Install OpenAI Codex CLI. Pin to a specific version so workflow runs are
 # reproducible; override at build time with --build-arg if you want a different
 # release. Kept in sync with docker/Dockerfile so the reviewer and developer
 # images ship the same Codex release.
-ARG CODEX_CLI_VERSION=0.167.0
+ARG CODEX_CLI_VERSION=0.178.0
 RUN npm install -g "@openai/codex@${CODEX_CLI_VERSION}"
 
 # Install Grok Build CLI. Pin to a specific version so workflow runs are
@@ -39,7 +39,7 @@ RUN npm install -g "@openai/codex@${CODEX_CLI_VERSION}"
 # /usr/local/bin so it is on the system PATH before the USER agent directive
 # (matching how gh, claude, and codex are installed). See
 # docs/design/grok-build-cli.md Decision 2.
-ARG GROK_BUILD_CLI_VERSION=1.0.13
+ARG GROK_BUILD_CLI_VERSION=1.0.122
 RUN curl -fsSL https://x.ai/cli/install.sh | \
     GROK_BIN_DIR=/usr/local/bin bash -s -- "${GROK_BUILD_CLI_VERSION}" && \
     cp -f "$(readlink -f /usr/local/bin/grok)" /usr/local/bin/grok.real && \
