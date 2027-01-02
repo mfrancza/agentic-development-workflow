@@ -70,7 +70,7 @@ function run(action: string, model: string, options: Options = {}) {
     ${options.guardedCommand ?? `action_${action}`}
   `], { cwd: agent, encoding: "utf8", env: {
     ...env, SCRIPTS_DIR: scripts, WORK_DIR: agent, ROOT: root, EVENTS: events, ACTION_BODY: body, WRITER: writer, BASELINE: baseline,
-    AGENT_ACTION: action.replace("_", "-"), GITHUB_ISSUE_NUMBER: "123", GITHUB_RUN_ID: "1", GITHUB_REPO: "example/repo",
+    AGENT_ACTION: action.replace("_", "-"), GITHUB_ISSUE_NUMBER: "123", GITHUB_RUN_ID: "1", GITHUB_REPO: "example/repo", GH_TOKEN: "test-token",
     ...(["implement", "design", "fix_deployment"].includes(action) ? {} : { GITHUB_PR_NUMBER: "9" }),
     CODE_REVIEWERS: "[]", PRE_COMMIT_CHECK_CMD: "false", PRE_COMMIT_SCRIPTS_DIR: ".",
     AGENT_SECRET_ENV_NAMES: '["SYNTHETIC_TOKEN"]', SYNTHETIC_TOKEN: SECRET, ...options.env,
@@ -94,7 +94,8 @@ function expectBlocked(result: ReturnType<typeof run>, before: string, reason: s
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "outgoing guard "));
   [remote, agent, writer] = ["remote.git", "agent", "writer"].map((name) => join(root, name));
-  env = { ...process.env, HOME: root, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+  // Inherit only PATH, so ambient CI or agent variables cannot change results.
+  env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com" };
   git(root, "init", "-b", "main", "--bare", remote);
   git(root, "clone", remote, agent);
