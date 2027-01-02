@@ -141,5 +141,29 @@
     "criteria": "Select only when xAI is the chosen provider under docs/model-guidance.md. The most capable xAI Grok model: use for the most demanding long-horizon implementation, system design, or review tasks requiring maximum xAI capability. A premium choice over grok-4.6 when the highest xAI performance is warranted.",
     "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
     "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
+  },
+  "model:gpt-6.3-astra": {
+    "description": "Use OpenAI gpt-6.3-astra as the issue-wide model; per-agent overrides may coexist.",
+    "criteria": "Select only when OpenAI is the chosen provider under docs/model-guidance.md. Manual selection only; choose this model when explicitly requested by an operator.",
+    "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
+    "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
+  },
+  "model:gpt-6.2-astra": {
+    "description": "Use OpenAI gpt-6.2-astra as the issue-wide model; per-agent overrides may coexist.",
+    "criteria": "Select only when OpenAI is the chosen provider under docs/model-guidance.md. Manual selection only; choose this model when explicitly requested by an operator.",
+    "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
+    "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
+  },
+  "model:gpt-6.2-sol": {
+    "description": "Use OpenAI gpt-6.2-sol as the issue-wide model; per-agent overrides may coexist.",
+    "criteria": "Select only when OpenAI is the chosen provider under docs/model-guidance.md. Manual selection only; choose this model when explicitly requested by an operator.",
+    "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
+    "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
+  },
+  "model:gpt-6-sol": {
+    "description": "Use OpenAI gpt-6-sol as the issue-wide model; per-agent overrides may coexist.",
+    "criteria": "Select only when OpenAI is the chosen provider under docs/model-guidance.md. Manual selection only; choose this model when explicitly requested by an operator.",
+    "action": "Select exactly one generic model:* label across all providers, before non-model classification. If any generic model:* label (no second colon) already exists, do not add or change it. Preserve per-agent overrides unchanged. Explain the provider, task class, and reason in the grooming comment.",
+    "guidance": "docs/model-guidance.md — see '### Provider selection during grooming', '## Tier Summary', and '## Task-Class Matrix'."
   }
 }

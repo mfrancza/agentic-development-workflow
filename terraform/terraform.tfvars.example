@@ -116,7 +116,7 @@ auto_trigger_agents = {
 #   preferred_vendors = ["openai", "xai", "anthropic"]
 #   explicit_map      = {
 #     "sonnet"           = "gpt-5.6-terra"
-#     "claude-sonnet-5-6" = "gpt-5"
+#     "claude-sonnet-5-6" = "gpt-6.2-sol"
 #     "opus"             = "gpt-5.6-sol"
 #   }
 #   fallback_chain    = ["different-vendor-same-class", "default-model"]
