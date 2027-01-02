@@ -179,7 +179,7 @@ locals {
       description = "Run agents on this issue with OpenAI gpt-6-luna (overrides DEFAULT_MODEL)."
     }
 
-    # xAI Grok models — sourced from `grok models` at Grok Build CLI v1.0.13
+    # xAI Grok models — sourced from `grok models` at Grok Build CLI v1.0.122
     # (the pinned version in both Dockerfiles). Image/video models are excluded;
     # only text/coding-capable models are listed. Kept in one-to-one sync with
     # the xai) case-arm in resolve_provider() in both entrypoints per
@@ -209,10 +209,6 @@ locals {
     "model:grok-4.6" = {
       color       = "1d76db"
       description = "Run agents on this issue with xAI grok-4.6 via Grok Build CLI (overrides DEFAULT_MODEL)."
-    }
-    "model:grok-build-0.1" = {
-      color       = "1d76db"
-      description = "Run agents on this issue with xAI grok-build-0.1 via Grok Build CLI (overrides DEFAULT_MODEL)."
     }
     "model:grok-4.7" = {
       color       = "1d76db"

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   selectReviewerModel,
   type PairingConfig,
@@ -828,5 +829,32 @@ describe("selectReviewerModel — same-author guard on primary picks", () => {
     expect(result.model).toBe("gpt-5.6-sol");
     expect(result.source).toBe("primary");
     expect(result.warnings).toHaveLength(0);
+  });
+});
+
+describe("selectReviewerModel — empty xAI haiku class", () => {
+  const productionClasses = (
+    JSON.parse(
+      readFileSync(new URL("../data/model-classes.json", import.meta.url), "utf8"),
+    ) as { classes: ClassTable }
+  ).classes;
+
+  it("leaves the production xAI haiku class empty", () => {
+    expect(productionClasses.haiku.xai).toEqual([]);
+  });
+
+  it("falls back to DEFAULT_MODEL when xAI has no haiku-class reviewer", () => {
+    const result = selectReviewerModel(
+      "haiku",
+      cfg({
+        preferred_vendors: ["xai"],
+        fallback_chain: ["default-model"],
+      }),
+      ["anthropic", "xai"],
+      productionClasses,
+      DEFAULT,
+    );
+    expect(result.model).toBe(DEFAULT);
+    expect(result.source).toBe("fallback:default-model");
   });
 });
