@@ -33,7 +33,7 @@ capability across vendors. This supersedes the Anthropic-only scope of
    task. `GROOM_DEFAULT_MODEL` is deliberately not an anchor: it only selects the model the groomer
    itself runs on. The groomer infers the anchor's vendor using
    the `resolve_provider()` routing rules in `docker/scripts/entrypoint.sh` — Anthropic accepts a
-   tier alias or any `claude-*` prefix; OpenAI uses an explicit allowlist (`gpt-6-astra`,
+   tier alias or any `claude-*` prefix; OpenAI uses an explicit allowlist (`gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-sol`, `gpt-6-astra`,
    `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`), not a `gpt-*` prefix rule; xAI uses an
    explicit allowlist of `grok-*` model IDs (`grok-4.20-0309-non-reasoning`,
    `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.3`, `grok-4.5`, `grok-4.6`,
@@ -95,6 +95,11 @@ Use [OpenAI's current model guidance][openai-models] and task-specific evaluatio
 - `model:gpt-6.1-terra`: a fast, efficient candidate for routine implementation and standard review; sonnet-class alternative to gpt-5.6-terra.
 - `model:gpt-6.1-sol`: near-Astra performance at lower cost; opus-class alternative to gpt-5.6-sol for demanding work.
 
+- `model:gpt-6.3-astra`: available for manual selection for coding and agentic work.
+- `model:gpt-6.2-astra`: available for manual selection for coding and agentic work.
+- `model:gpt-6.2-sol`: available for manual selection for coding and agentic work.
+- `model:gpt-6-sol`: available for manual selection for coding and agentic work.
+
 These are workload analogies, **not demonstrated equivalence** to Anthropic tiers.
 Astra costs 2.5× Sol for the normalized token budget below; evaluate whether fewer retries or
 better outcomes justify the premium rather than selecting it for every `plan` issue.
@@ -134,7 +139,7 @@ resolver treats as equivalent for pairing purposes).
 |---|---|---|---|
 | `haiku` | `haiku`, `claude-haiku-4-5`, `claude-haiku-5-5` | `gpt-5.6-luna`, `gpt-6-luna` | `grok-build-0.1` |
 | `sonnet` | `sonnet`, `claude-sonnet-5-5`, `claude-sonnet-5-6` | `gpt-5.6-terra`, `gpt-6.1-terra` | `grok-4.3`, `grok-4.20-0309-non-reasoning`, `grok-4.5` |
-| `opus` | `opus`, `claude-opus-5-5`, `claude-opus-5-6`, `claude-fable-5-1`, `claude-fable-5-2` | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6.1-sol` | `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.6`, `grok-4.7` |
+| `opus` | `opus`, `claude-opus-5-5`, `claude-opus-5-6`, `claude-fable-5-1`, `claude-fable-5-2` | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-sol` | `grok-4.20-0309-reasoning`, `grok-4.20-multi-agent-0309`, `grok-4.6`, `grok-4.7` |
 
 No model currently appears under more than one class. If a future edit places a model in multiple
 classes, add a short paragraph here naming the model, listing every class it appears under in the
@@ -204,6 +209,10 @@ The cached-input column is informational and is **not** used in the uncached cos
 | `model:gpt-5.6-sol` | $4.00 | $0.40 | $20.00 | $0.1800 |
 | `model:gpt-6.1-sol` | $2.00 | $0.10 | $10.00 | $0.0900 |
 | `model:opus` | $4.00 | $0.20 | $20.00 | $0.1800 |
+| `model:gpt-6.3-astra` | $8.00 | $0.40 | $40.00 | $0.3600 |
+| `model:gpt-6.2-astra` | $8.00 | $0.40 | $40.00 | $0.3600 |
+| `model:gpt-6.2-sol` | $2.00 | $0.10 | $10.00 | $0.0900 |
+| `model:gpt-6-sol` | $2.00 | $0.20 | $10.00 | $0.0900 |
 | `model:gpt-6-astra` | $10.00 | $1.00 | $50.00 | $0.4500 |
 
 **Price conditions:** Haiku 5.5 lists $0.10/$0.50 for prompts up to 100k tokens and

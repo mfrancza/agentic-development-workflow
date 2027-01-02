@@ -134,6 +134,22 @@ locals {
     # tasks per docs/design/multi-provider-models.md requirement 4. Also confirm
     # the pinned Codex CLI supports each new model; see docs/model-guidance.md
     # "Adding a Model".
+    "model:gpt-6.3-astra" = {
+      color       = "1d76db"
+      description = "Run agents on this issue with OpenAI gpt-6.3-astra (overrides DEFAULT_MODEL)."
+    }
+    "model:gpt-6.2-astra" = {
+      color       = "1d76db"
+      description = "Run agents on this issue with OpenAI gpt-6.2-astra (overrides DEFAULT_MODEL)."
+    }
+    "model:gpt-6.2-sol" = {
+      color       = "1d76db"
+      description = "Run agents on this issue with OpenAI gpt-6.2-sol (overrides DEFAULT_MODEL)."
+    }
+    "model:gpt-6-sol" = {
+      color       = "1d76db"
+      description = "Run agents on this issue with OpenAI gpt-6-sol (overrides DEFAULT_MODEL)."
+    }
     "model:gpt-6-astra" = {
       color       = "1d76db"
       description = "Run agents on this issue with OpenAI gpt-6-astra (overrides DEFAULT_MODEL)."
